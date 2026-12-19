@@ -1,6 +1,7 @@
-# Tests the library and checks that every port builds. Runs on pushes to
-# master and on pull requests, and is called by the release workflow before it
-# builds anything.
+# Tests the library and checks that every port builds, in tiers: a pull request
+# runs the Go tests on Linux and builds the Android app, plus each platform or
+# port whose own files it changes. Pushes to master, release tags and pull
+# requests with the label ci:full run everything.
 name: CI
 # A pull request run is titled with the pull request's number and title. An
 # empty name, as on a push, keeps GitHub's default title, the commit message.
@@ -13,20 +14,19 @@ run-name: >-
 # job reports. It passes when every other job passed or was skipped, so adding
 # or renaming a job needs no change to the protection.
 #
-# A pull request that changes only version/VERSION or the project page (site/ and
-# its workflow) skips the build jobs: the changes job finds nothing else
-# changed. The workflow itself still runs on every pull request, because a
-# required check that never starts blocks the merge, so pull_request must have no
-# path filter.
-#
-# A push of those files alone does not run CI at all. The tag that follows a
-# bump runs the full CI through the release workflow, before anything is built.
+# The workflow runs on every push and pull request, and the changes job decides
+# which jobs a change needs. Do not add path filters here: a required check that
+# never starts blocks the merge.
 on:
   push:
     branches: [master]
-    paths-ignore: [version/VERSION, site/**, .github/workflows/pages.yml]
+  # labeled and unlabeled: adding or removing ci:full runs CI again.
   pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  merge_group:
+  # The release workflow runs this on the tag before it builds anything.
   workflow_call:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -34,46 +34,55 @@ permissions:
 env:
   WAILS_VERSION: v2.17.0
 
+# A new push to a pull request cancels its older run. Every other run has a
+# group of its own, so the full runs on master all finish.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name != 'workflow_call' }}
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Decides whether the build jobs run: "true" unless this is a pull request
-  # that changes only version/VERSION or the project page. A pull request is
-  # checked out as its merge into the base branch, whose first parent is the
-  # base, so a diff against that parent lists the pull request's changes. Pushes
-  # and release runs always build.
+  # Which parts changed. Documentation, the paths in ignore and a change of
+  # version/VERSION alone build nothing. Keep these lists up to date when a
+  # change adds a folder, a port or a platform's own file.
   changes:
     name: Changes
-    runs-on: ubuntu-latest
-    outputs:
-      build: ${{ steps.diff.outputs.build }}
-    steps:
-      - uses: actions/checkout@v7
-        if: github.event_name == 'pull_request'
-        with:
-          fetch-depth: 2
-      - id: diff
-        run: |
-          build=true
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
-            changed=$(git diff --name-only HEAD^1 HEAD)
-            echo "Changed files:"; echo "$changed"
-            if ! grep -qvE '^(version/VERSION|site/.*|\.github/workflows/pages\.yml)$' <<< "$changed"; then
-              build=false
-            fi
-          fi
-          echo "build=$build" >> "$GITHUB_OUTPUT"
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.15.0
+    with:
+      version-files: version/VERSION
+      # Files no job here reads. The Pages workflow builds site/.
+      ignore: >-
+        site/ .github/workflows/pages.yml .github/release-notes.sh
+        Taskfile.yml assets/ ports/android/play/
+      # The ports: a change inside one builds that port and not the library.
+      components: |
+        android: ports/android
+        ios: ports/ios
+        desktop: ports/desktop
+        queue-desktop: ports/queue-desktop
+      # The tray app's macOS icon is made from the desktop app's.
+      groups: |
+        tray-icon: ports/desktop/build/appicon.png
+      # Library code that only some platforms compile. A pull request that
+      # changes it also runs them.
+      platforms: |
+        windows: *_windows.go
+        macos: *_unix.go *_darwin.go
+        android: *_unix.go
+        ios: *_unix.go
 
   go:
     name: Go (${{ matrix.os }})
     needs: changes
-    if: needs.changes.outputs.build == 'true'
+    if: needs.changes.outputs.main == 'true'
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Linux always; Windows and macOS on a full run or when their own files
+        # changed.
+        os: >-
+          ${{ fromJSON(format('["ubuntu-latest"{0}{1}]',
+          (needs.changes.outputs.full == 'true' || contains(fromJSON(needs.changes.outputs.platforms), 'windows')) && ',"windows-latest"' || '',
+          (needs.changes.outputs.full == 'true' || contains(fromJSON(needs.changes.outputs.platforms), 'macos')) && ',"macos-latest"' || '')) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -107,7 +116,9 @@ jobs:
   desktop:
     name: Desktop (${{ matrix.os }})
     needs: changes
-    if: needs.changes.outputs.build == 'true'
+    if: >-
+      (needs.changes.outputs.main == 'true' && needs.changes.outputs.full == 'true')
+      || contains(fromJSON(needs.changes.outputs.components), 'desktop')
     strategy:
       fail-fast: false
       matrix:
@@ -133,6 +144,15 @@ jobs:
         with:
           go-version-file: ports/desktop/go.mod
           cache-dependency-path: ports/desktop/go.sum
+      # The Go job, which checks the whole tree, does not run for a change to
+      # this port alone.
+      - name: Check formatting
+        if: runner.os == 'Linux'
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"; echo "$unformatted"; exit 1
+          fi
       # The runners' Ubuntu mirror can be slow enough that downloading these
       # takes ten minutes, so the downloaded .deb files are cached between runs.
       # apt still installs them normally, dependencies included; only the
@@ -186,7 +206,10 @@ jobs:
   queue-desktop:
     name: Queue manager tray (${{ matrix.os }})
     needs: changes
-    if: needs.changes.outputs.build == 'true'
+    if: >-
+      (needs.changes.outputs.main == 'true' && needs.changes.outputs.full == 'true')
+      || contains(fromJSON(needs.changes.outputs.components), 'queue-desktop')
+      || contains(fromJSON(needs.changes.outputs.groups), 'tray-icon')
     strategy:
       fail-fast: false
       matrix:
@@ -210,6 +233,15 @@ jobs:
         with:
           go-version-file: ports/queue-desktop/go.mod
           cache-dependency-path: ports/queue-desktop/go.sum
+      # The Go job, which checks the whole tree, does not run for a change to
+      # this port alone.
+      - name: Check formatting
+        if: runner.os == 'Linux'
+        run: |
+          unformatted=$(gofmt -l .)
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"; echo "$unformatted"; exit 1
+          fi
       - name: Restore WebKitGTK packages
         if: runner.os == 'Linux'
         uses: actions/cache/restore@v6
@@ -241,7 +273,7 @@ jobs:
   android:
     name: Android
     needs: changes
-    if: needs.changes.outputs.build == 'true'
+    if: needs.changes.outputs.shared == 'true' || contains(fromJSON(needs.changes.outputs.components), 'android')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -260,13 +292,23 @@ jobs:
   ios:
     name: iOS
     needs: changes
-    if: needs.changes.outputs.build == 'true'
+    if: >-
+      (needs.changes.outputs.main == 'true' && needs.changes.outputs.full == 'true')
+      || contains(fromJSON(needs.changes.outputs.components), 'ios')
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
+      # The Go job, which checks the whole tree, does not run for a change to
+      # this port alone.
+      - name: Check formatting
+        run: |
+          unformatted=$(gofmt -l ports/ios)
+          if [ -n "$unformatted" ]; then
+            echo "These files need gofmt:"; echo "$unformatted"; exit 1
+          fi
       - run: brew install xcodegen
       - name: Build the Go server and generate the project
         run: XCODE="$(xcode-select -p | sed 's#/Contents/Developer##')" ./ports/ios/build.sh
@@ -286,13 +328,21 @@ jobs:
           XCODE="$(xcode-select -p | sed 's#/Contents/Developer##')" \
             ./ports/ios/package.sh "$RUNNER_TEMP/dist"
 
+  # Checks the names and content of the fragments in changelog.d/. A pull
+  # request without a fragment passes.
+  changelog:
+    name: Changelog
+    needs: changes
+    if: github.event_name == 'pull_request'
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.15.0
+
   # The one check branch protection requires. always() makes it run even when a
   # job it needs failed or was skipped, and it then fails unless every job
   # passed or was skipped. Every job above must be listed in needs.
   ci-passed:
     name: CI passed
     if: always()
-    needs: [changes, go, desktop, queue-desktop, android, ios]
+    needs: [changes, go, desktop, queue-desktop, android, ios, changelog]
     runs-on: ubuntu-latest
     steps:
       - env:

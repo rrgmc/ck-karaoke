@@ -32,7 +32,8 @@ go run ./internal/cmd/genicon                # re-render icon rasters
 ```
 
 The version is in `version/VERSION`, the one source every build reads. A
-release tag must match it, so bump the file before tagging.
+release tag must match it, so bump the file before tagging. The same pull
+request merges the `changelog.d/` fragments into `CHANGELOG.md`.
 
 All tests are hermetic. The catalog tests run against a seeded fixture
 (`catalog/fixture_test.go`); the protocol tests replay reference encodings in
@@ -72,7 +73,19 @@ build directories), so a port has to be built again inside a new worktree.
 ## Pull requests
 
 Opening a pull request needs no approval. Ask before merging one, and before
-tagging. Keep CI green.
+tagging. Keep CI green, on `master` too.
+
+- **CI is tiered.** A pull request runs the Go tests on Linux and builds the
+  Android app, plus any port or platform whose own files it changes. `master`
+  and release tags run everything. Add the label `ci:full` to a pull request
+  that could break another platform from shared code.
+- **Keep the path lists of the `changes` job in `.github/workflows/ci.yml`
+  current** when a change adds a folder, a port or a job. Put library code that
+  only one platform compiles in a file of its own (`x_windows.go`), so those
+  lists can name it.
+- **Add a changelog fragment**, `changelog.d/<topic>.<type>.md`, for every
+  change that people who use the apps would notice. Never edit `CHANGELOG.md`
+  directly; see [changelog.d/README.md](changelog.d/README.md).
 
 ## Port status
 
