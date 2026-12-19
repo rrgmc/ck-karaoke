@@ -201,7 +201,7 @@ join, and the server exits with
 
 The sweep needs the network too, so the app reads the active network's IPv4
 address and prefix from `ConnectivityManager.getLinkProperties` and passes
-them as `-sweep-net 192.168.68.54/22`. A sweep needs no multicast lock.
+them as `-sweep-net 10.0.4.54/22`. A sweep needs no multicast lock.
 
 The cost is the port: the sweep finds a queue manager only on 8177, which the
 iOS app needs anyway. A queue manager on another port can be reached only
