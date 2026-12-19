@@ -142,3 +142,21 @@ func TestAQueueManagerThatDoesNotAnswer(t *testing.T) {
 	assert.Nil(t, b.Queue())
 	assert.ErrorIs(t, b.RefreshQueue(context.Background()), webui.ErrQueueManager)
 }
+
+// Before Run, a backend with no address is still looking for the queue
+// manager, and one with an address has not reached it.
+func TestTheStartingErrorDependsOnTheAddress(t *testing.T) {
+	for _, tt := range []struct {
+		name, addr string
+		want       error
+	}{
+		{"no address", "", webui.ErrNoQueueManager},
+		{"an address", "http://127.0.0.1:1", webui.ErrQueueManager},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			b := remote.New(kmclient.New(tt.addr, nil), slog.New(slog.DiscardHandler))
+			assert.False(t, b.Online())
+			assert.ErrorIs(t, b.LastError(), tt.want)
+		})
+	}
+}

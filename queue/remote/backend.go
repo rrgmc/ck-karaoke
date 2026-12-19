@@ -101,7 +101,16 @@ func New(c *kmclient.Client, logger *slog.Logger) *Backend {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	return &Backend{client: c, log: logger, err: webui.ErrQueueManager}
+	return &Backend{client: c, log: logger, err: downReason(c)}
+}
+
+// downReason is why there is no event stream: without an address there is
+// nothing to reach yet, only something to find.
+func downReason(c *kmclient.Client) error {
+	if c.Base() == "" {
+		return webui.ErrNoQueueManager
+	}
+	return webui.ErrQueueManager
 }
 
 // Client is the API client the backend uses.
@@ -232,10 +241,8 @@ func (b *Backend) setStream(up bool, cause error) {
 func (b *Backend) updateErrLocked() (changed, online bool, reason error) {
 	var err error
 	switch {
-	case !b.streaming && b.client.Base() == "":
-		err = webui.ErrNoQueueManager
 	case !b.streaming:
-		err = webui.ErrQueueManager
+		err = downReason(b.client)
 	case b.state != nil && !b.state.PlayerOnline:
 		err = webui.ErrAway
 	}

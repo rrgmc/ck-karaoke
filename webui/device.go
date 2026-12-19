@@ -61,12 +61,18 @@ type Device struct {
 // NewDevice returns a Device for addr, presenting the given client identity.
 // Call Run to keep it connected.
 func NewDevice(addr string, identity protocol.Identity, logger *slog.Logger, onStatus func(*protocol.Status)) *Device {
+	// Without an address there is nothing to be offline yet, only something to
+	// find.
+	err := ErrOffline
+	if addr == "" {
+		err = ErrNoDevice
+	}
 	return &Device{
 		addr:     addr,
 		identity: identity,
 		logger:   logger,
 		onStatus: onStatus,
-		err:      ErrOffline,
+		err:      err,
 		suspendC: make(chan struct{}),
 	}
 }
