@@ -358,7 +358,7 @@ jobs:
 
   publish:
     name: Publish
-    needs: [version, android, windows, macos, linux, queue-desktop, ios]
+    needs: [ci, version, android, windows, macos, linux, queue-desktop, ios]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -372,12 +372,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # The download tables go first; --generate-notes appends the
-          # changes after them.
+          # The download tables go first, then the version's section of
+          # CHANGELOG.md. Without one, as for a pre-release, GitHub's generated
+          # notes list the changes instead.
           .github/release-notes.sh dist "${{ needs.version.outputs.version }}" \
             "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
           flags=(--title "CK Karaoke ${{ needs.version.outputs.version }}" \
-            --notes-file "$RUNNER_TEMP/notes.md" --generate-notes --verify-tag)
+            --notes-file "$RUNNER_TEMP/notes.md" --verify-tag)
+          if ! grep -qF "## [${{ needs.version.outputs.version }}]" CHANGELOG.md; then
+            flags+=(--generate-notes)
+          fi
           if [ "${{ needs.version.outputs.prerelease }}" = "true" ]; then
             flags+=(--prerelease)
           fi

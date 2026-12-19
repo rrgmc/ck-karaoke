@@ -1,0 +1,1 @@
+- Android: the notification stays visible while the app is connected, even after you dismiss it on Android 14 or later.

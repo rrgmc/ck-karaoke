@@ -1,0 +1,1 @@
+- CK Queue Remote has its own icon on iPhone and iPad.
