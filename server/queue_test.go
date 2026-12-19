@@ -148,6 +148,7 @@ func TestRunQueueServesWithoutACatalogue(t *testing.T) {
 	assert.Equal(t, http.StatusOK, resp.StatusCode)
 	assert.Contains(t, string(page), `href="/songlist/import"`)
 	assert.Contains(t, string(page), "The song list comes from the queue manager.")
+	assert.Contains(t, string(page), `data-accent="amber"`, "the accent of CK Queue Remote's icon")
 }
 
 // A remembered address is kept while the queue manager answers there, which

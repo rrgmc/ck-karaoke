@@ -53,6 +53,7 @@ type Server struct {
 	allowFolderDelete bool
 	saveFile          func(name string, data []byte) (string, error)
 	appName           string
+	accent            string
 	// peerApp names the other app on this phone that favorites can be sent
 	// to, or is empty. incoming holds a backup sent from it.
 	peerApp  string
@@ -104,6 +105,10 @@ type Options struct {
 	// Empty means "CK Karaoke".
 	AppName string
 
+	// Accent picks the accent colour, to match the build's icon: AccentAmber,
+	// or empty for the default teal.
+	Accent string
+
 	// SongListPath is where the song list is written when it is downloaded
 	// or imported from a file. Both happen only while New was given no song
 	// list. Empty offers neither.
@@ -124,6 +129,9 @@ type Options struct {
 	// handles. Empty hides those links.
 	PeerApp string
 }
+
+// AccentAmber is CK Queue Remote's accent colour. app.css defines it.
+const AccentAmber = "amber"
 
 // New builds a Server and registers its callbacks on the backend. The backend
 // must be run separately.
@@ -146,6 +154,7 @@ func New(dev Backend, songs *catalog.DB, favs *favorites.DB, logger *slog.Logger
 		allowFolderDelete: opts.AllowFolderDelete,
 		saveFile:          opts.SaveFile,
 		appName:           opts.AppName,
+		accent:            opts.Accent,
 		peerApp:           opts.PeerApp,
 		runID:             rand.Text(),
 	}
@@ -451,6 +460,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, name string, data 
 	}
 	data.Nav = navFor(r.URL.Path)
 	data.AppName = s.appName
+	data.Accent = s.accent
 	data.PeerApp = s.peerApp
 	_, data.HasSetup = s.setup()
 	data.Caps = s.caps()

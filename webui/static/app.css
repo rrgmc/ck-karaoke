@@ -38,6 +38,19 @@
   --safe-bottom: env(safe-area-inset-bottom);
 }
 
+/* CK Queue Remote's accent, the amber of its icon (Options.Accent). The icon's
+   other colour, rose, is too close to --danger-ink: a main action would look
+   like a delete. */
+:root[data-accent="amber"] {
+  --accent: #b45309;
+  --accent-rgb: 180, 83, 9;
+  --accent-press: #7c3606;
+  --accent-ink: #8f4007;
+  --accent-ink-rgb: 143, 64, 7;
+  --accent-soft: #fdebdd;
+  --accent-soft-press: #f9d3b8;
+}
+
 body {
   --bs-body-color: var(--ink);
   --bs-link-color: var(--accent-ink);

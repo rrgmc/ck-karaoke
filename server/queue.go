@@ -83,6 +83,7 @@ func runQueue(ctx context.Context, cfg Config, logger *slog.Logger) error {
 		AllowFolderDelete: cfg.AllowFolderDelete,
 		SaveFile:          cfg.SaveFile,
 		AppName:           "CK Queue Remote",
+		Accent:            webui.AccentAmber,
 		PeerApp:           cfg.PeerApp,
 		SongListPath:      cfg.SongDB,
 		FetchSongList: func(ctx context.Context, path string, _ func(have, total int)) error {
