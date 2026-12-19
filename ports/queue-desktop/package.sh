@@ -38,6 +38,19 @@ numeric=${version%%-*}
 
 fail() { echo "package.sh: $*" >&2; exit 1; }
 
+# make_dmg <volume name> <folder> <dmg>. hdiutil sometimes fails with "Resource
+# busy" while another process, such as Spotlight, still reads the volume it
+# made, and works when run again.
+make_dmg() {
+    local try
+    for try in 1 2 3 4 5; do
+        hdiutil create -volname "$1" -srcfolder "$2" -ov -format UDZO "$3" && return
+        echo "package.sh: hdiutil create failed (try $try of 5)" >&2
+        [ "$try" = 5 ] || sleep 5
+    done
+    fail "could not create $3"
+}
+
 # The configuration window is a Wails web view, which needs these tags.
 tags=desktop,production
 
@@ -124,7 +137,7 @@ EOF
         stage=$(mktemp -d)
         ditto "$app" "$stage/$(basename "$app")"
         ln -s /Applications "$stage/Applications"
-        hdiutil create -volname "CK Queue Manager" -srcfolder "$stage" -ov -format UDZO "$dmg"
+        make_dmg "CK Queue Manager" "$stage" "$dmg"
         rm -rf "$stage"
         hdiutil verify "$dmg"
         if [ -n "${MACOS_SIGN_IDENTITY:-}" ]; then
