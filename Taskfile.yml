@@ -63,6 +63,11 @@ tasks:
       - task: vet
       - task: test
 
+  site:
+    desc: Assemble the project page in dist/site
+    cmds:
+      - ./site/build.sh {{.DIST}}/site
+
   queue:
     desc: Run the queue manager (pass flags after --, for example task queue -- -v)
     cmds:
