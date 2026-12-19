@@ -84,8 +84,8 @@ stored catalogue to a unit without connecting. See `protocol.DecodeDeviceInfo`.
 
 **Broadcast.** Send the ping to the subnet's directed broadcast address. The
 socket needs `SO_BROADCAST` set explicitly, and the address must come from the
-interface's real netmask: on a /22 such as `192.168.68.0/22` it is
-`192.168.71.255`, not `192.168.68.255`. Units answer within milliseconds. See
+interface's real netmask: on a /22 such as `10.0.4.0/22` it is
+`10.0.7.255`, not `10.0.4.255`. Units answer within milliseconds. See
 `client.Discover`.
 
 **Unicast sweep.** Where broadcast is not available (iOS grants it only with a

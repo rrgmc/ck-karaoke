@@ -13,7 +13,7 @@ ask for songs and see the queue. The queue manager decides the order, with an
 optional fairness rule, and feeds songs to the unit.
 
 The study also evaluates whether the queue manager can clone the network API of
-KaraokeMachine (`F:\prog\personal\karaokemachine`), so that the existing
+KaraokeMachine, a separate project, so that the existing
 **KM Remote** app works with it unchanged.
 
 References to the KaraokeMachine source are relative to that repository.

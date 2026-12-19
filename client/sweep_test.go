@@ -50,17 +50,17 @@ func TestSubnetHostsOrdersOutwardsFromSelf(t *testing.T) {
 // A /22 is the case the design has to handle: a /24 assumption breaks
 // discovery on such networks.
 func TestSubnetHostsHandlesSlash22(t *testing.T) {
-	hosts := subnetHosts(mustCIDR(t, "192.168.68.63/22"))
+	hosts := subnetHosts(mustCIDR(t, "10.0.4.63/22"))
 	assert.Len(t, hosts, 1021) // 1022 usable, less our own
 
 	got := map[string]bool{}
 	for _, ip := range hosts {
 		got[ip.String()] = true
 	}
-	assert.Contains(t, got, "192.168.68.62", "the address the unit moved to")
-	assert.Contains(t, got, "192.168.71.254")
-	assert.NotContains(t, got, "192.168.71.255", "broadcast address of a /22")
-	assert.NotContains(t, got, "192.168.68.0", "network address of a /22")
+	assert.Contains(t, got, "10.0.4.62", "a neighbouring address")
+	assert.Contains(t, got, "10.0.7.254")
+	assert.NotContains(t, got, "10.0.7.255", "broadcast address of a /22")
+	assert.NotContains(t, got, "10.0.4.0", "network address of a /22")
 }
 
 // Walking outwards must not underflow past the network address when the host sits
@@ -115,17 +115,17 @@ func TestSubnetHostsIgnoresIPv6(t *testing.T) {
 }
 
 func TestIPUintRoundTrip(t *testing.T) {
-	for _, s := range []string{"0.0.0.0", "10.0.0.1", "192.168.71.255", "255.255.255.255"} {
+	for _, s := range []string{"0.0.0.0", "10.0.0.1", "10.0.7.255", "255.255.255.255"} {
 		assert.Equal(t, s, uint32ToIP4(ip4ToUint(net.ParseIP(s))).String())
 	}
 }
 
 func TestParseNetworksKeepsTheHostAddress(t *testing.T) {
-	nets, err := ParseNetworks("192.168.68.54/22, 10.0.0.7/24")
+	nets, err := ParseNetworks("10.0.4.54/22, 10.0.0.7/24")
 	require.NoError(t, err)
 	require.Len(t, nets, 2)
-	assert.Equal(t, "192.168.68.54", nets[0].IP.String(), "the host's own address, not the network's")
-	assert.Equal(t, "192.168.68.54/22", nets[0].String())
+	assert.Equal(t, "10.0.4.54", nets[0].IP.String(), "the host's own address, not the network's")
+	assert.Equal(t, "10.0.4.54/22", nets[0].String())
 	assert.Equal(t, "10.0.0.7/24", nets[1].String())
 }
 
@@ -141,7 +141,7 @@ func TestParseNetworksRejectsAnAddressWithoutPrefix(t *testing.T) {
 }
 
 func TestNetworkHostsWalksOutwardsAndListsEachOnce(t *testing.T) {
-	nets, err := ParseNetworks("192.168.68.54/22,192.168.68.54/22")
+	nets, err := ParseNetworks("10.0.4.54/22,10.0.4.54/22")
 	require.NoError(t, err)
 	hosts := NetworkHosts(nets)
 
