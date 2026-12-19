@@ -28,6 +28,7 @@ ports/desktop/         Windows, macOS and Linux app (Wails v2, separate Go modul
 ports/queue-desktop/   the queue manager in the system tray (separate Go module)
 assets/icon/           icon source
 internal/cmd/genicon/  renders the icon rasters
+site/                  the project page on GitHub Pages
 docs/                  protocol specification, architecture notes, this file
 ```
 
@@ -110,10 +111,10 @@ the simulator. It produces no downloads.
 
 Branch protection on `master` requires one check, `CI passed`, before a pull
 request merges. The last CI job reports it, and it passes when every other job
-passed or was skipped. A pull request that changes only `version/VERSION` skips
-the build jobs, so it passes in under a minute. A push to `master` that changes
-only that file runs no CI; the release tag runs the full CI before anything is
-built.
+passed or was skipped. A pull request that changes only `version/VERSION` or
+the [project page](#project-page) in `site/` skips the build jobs, so it passes
+in under a minute. A push to `master` that changes only those files runs no CI;
+the release tag runs the full CI before anything is built.
 
 The version lives in [version/VERSION](../version/VERSION). The Go binaries
 embed it (package `version`; `ck-karaoke-server -version` prints it), and the
@@ -205,6 +206,16 @@ for how to sign it.
 
 The screenshots in [screenshots/](screenshots/) come from the debug server
 connected to a real unit, captured in a 390×844 phone viewport at 2× scale.
+
+## Project page
+
+<https://rrgmc.github.io/ck-karaoke/> is built from `site/`: one HTML file per
+language, a style sheet and a script that points the download links at the
+latest release. `./site/build.sh` (or `task site`) assembles it in `dist/site`
+with the screenshots and the icons; serve that directory with any static file
+server to preview it. A push to `master` that changes the page publishes it
+through `.github/workflows/pages.yml`. Keep both languages in step, and update
+them when the README's download or help text changes.
 
 ## Further reading
 
