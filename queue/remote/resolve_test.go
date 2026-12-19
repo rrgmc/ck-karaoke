@@ -44,8 +44,12 @@ func TestTheBackendSearchesUntilItFindsOne(t *testing.T) {
 	})
 	runBackend(t, b)
 
-	require.Eventually(t, func() bool { return calls.Load() >= 1 }, wait, tick)
-	assert.ErrorIs(t, b.LastError(), webui.ErrNoQueueManager)
+	// Wait for the error, not for the search: the backend records the error
+	// only after the search has returned.
+	require.Eventually(t, func() bool {
+		return errors.Is(b.LastError(), webui.ErrNoQueueManager)
+	}, wait, tick)
+	assert.Positive(t, calls.Load(), "reported nothing found without searching")
 	assert.Empty(t, b.Addr())
 }
 
