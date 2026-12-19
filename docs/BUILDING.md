@@ -104,17 +104,41 @@ go run ./internal/cmd/genicon
 
 ## Continuous integration and releases
 
-[CI](../.github/workflows/ci.yml) runs on every push to `master` and every pull
-request. It tests the library on Linux, Windows and macOS, vets and builds the
-desktop app on all three, builds the Android APK, and builds the iOS app for
-the simulator. It produces no downloads.
+[CI](../.github/workflows/ci.yml) runs in tiers, so that a pull request builds
+only what it can break. It produces no downloads.
+
+| Job | On a pull request | On a full run |
+|---|---|---|
+| Go tests | on Linux; on Windows or macOS too when a file only that system compiles changes | Linux, Windows and macOS |
+| Android app | when the library or `ports/android` changes | yes |
+| iOS app, for the simulator | when `ports/ios` changes | yes |
+| Desktop app | when `ports/desktop` changes | Linux, Windows and macOS |
+| Queue manager's tray app | when `ports/queue-desktop` changes | Linux, Windows and macOS |
+
+These are full runs: a push to `master` that changes the library, a release tag,
+and a pull request that changes a workflow or the root `go.mod`, or that has the
+label `ci:full`. Add that label to a change that could break another platform;
+without it, such a break shows on `master` after the merge. To run everything on
+a branch by hand, use `gh workflow run ci.yml --ref <branch>`.
+
+The `changes` job decides what runs, from the path lists at the top of the
+workflow. Update them when you add a folder, a port or a platform's own file.
+Documentation, the [project page](#project-page) and a change of
+`version/VERSION` alone build nothing.
 
 Branch protection on `master` requires one check, `CI passed`, before a pull
 request merges. The last CI job reports it, and it passes when every other job
-passed or was skipped. A pull request that changes only `version/VERSION` or
-the [project page](#project-page) in `site/` skips the build jobs, so it passes
-in under a minute. A push to `master` that changes only those files runs no CI;
-the release tag runs the full CI before anything is built.
+passed or was skipped.
+
+### Changelog
+
+A change that people who use the apps would notice adds a file to
+[changelog.d/](../changelog.d/README.md), never an edit to
+[CHANGELOG.md](../CHANGELOG.md). A release moves those files into a
+`## [1.2.3] - YYYY-MM-DD` section of `CHANGELOG.md` and deletes them. CI checks
+the names and content of the files, but does not require one.
+
+### Releases
 
 The version lives in [version/VERSION](../version/VERSION). The Go binaries
 embed it (package `version`; `ck-karaoke-server -version` prints it), and the
@@ -122,8 +146,9 @@ Android, iOS and desktop builds take their version from it. The Android version
 code and the iOS build number are `MAJOR×10000 + MINOR×100 + PATCH`.
 
 Binaries are built only for a release. To make one, set the new version in
-`version/VERSION`, merge it into `master` through a pull request (`master`
-refuses direct pushes), then tag the merged commit and push the tag. The tag
+`version/VERSION`, move the changelog files into `CHANGELOG.md`, merge both into
+`master` through a pull request (`master` refuses direct pushes), then tag the
+merged commit and push the tag. The tag
 starts the [release workflow](../.github/workflows/release.yml), which checks
 that it matches `version/VERSION`, runs CI, then publishes a GitHub release with
 the Android APK and App Bundle of both apps, the Windows installer and the macOS
@@ -132,7 +157,9 @@ IPA of both apps, the queue manager's tray app for Windows (installer),
 macOS (disk image, signed and notarized like the app) and Linux (`.deb`), and
 a `SHA256SUMS.txt`. The release notes start with one download table per
 application, made by [.github/release-notes.sh](../.github/release-notes.sh);
-a build that stops producing a file the tables name fails the release.
+a build that stops producing a file the tables name fails the release. The
+version's section of `CHANGELOG.md` follows, or the notes GitHub generates when
+there is none, as for a pre-release.
 
 ```bash
 git tag v1.2.3
@@ -185,7 +212,7 @@ To create them:
    gh secret set MACOS_NOTARY_TEAM_ID --body 5XV6P36QZR
    ```
 
-The release fails if any of them is missing. CI's build on every push is not
+The release fails if any of them is missing. CI's builds are not
 signed.
 
 To sign and notarize a local build, set `MACOS_SIGN_IDENTITY` to the name of
