@@ -58,30 +58,30 @@
        would take a quarter of it. */}}
   <span id="conn" sse-swap="conn">{{template "_conn.html" .Online}}</span>
   <a href="/" class="{{if eq .Nav "browse"}}active{{end}}">
-    <span class="tab-icon">⌕</span><span>{{t "Songs"}}</span>
+    <span class="tab-icon">{{template "_icon" "search"}}</span><span>{{t "Songs"}}</span>
   </a>
   <a href="/now" class="{{if eq .Nav "now"}}active{{end}}">
-    <span class="tab-icon">♪</span><span>{{t "Now"}}</span>
+    <span class="tab-icon">{{template "_icon" "note"}}</span><span>{{t "Now"}}</span>
   </a>
   {{/* The badge is on every page, so it is its own stream event rather than
        part of the queue list, which only the Queue page renders. */}}
   <a href="/queue" class="{{if eq .Nav "queue"}}active{{end}}">
-    <span class="tab-icon">≡</span><span>{{t "Queue"}}</span><span class="tab-count" sse-swap="queuecount">{{template "_queuecount.html" .QueueCount}}</span>
+    <span class="tab-icon">{{template "_icon" "queue"}}</span><span>{{t "Queue"}}</span><span class="tab-count" sse-swap="queuecount">{{template "_queuecount.html" .QueueCount}}</span>
   </a>
   {{if .Caps.Requests}}
   <a href="/mine" class="{{if eq .Nav "mine"}}active{{end}}">
-    <span class="tab-icon">☺</span><span>{{t "My songs"}}</span>
+    <span class="tab-icon">{{template "_icon" "person"}}</span><span>{{t "My songs"}}</span>
   </a>
   {{end}}
   {{if .HasHost}}
   <a href="/host" class="{{if eq .Nav "host"}}active{{end}}">
-    <span class="tab-icon">★</span><span>{{t "Host"}}</span>
+    <span class="tab-icon">{{template "_icon" "star"}}</span><span>{{t "Host"}}</span>
   </a>
   {{end}}
   {{/* Icon only, at the right end: with the request and host tabs the bar
        holds six tabs, and six labels do not fit a phone's width. */}}
   <a href="/setup" class="tab-setup{{if eq .Nav "setup"}} active{{end}}" aria-label="{{t "Settings"}}" title="{{t "Settings"}}">
-    <span class="tab-icon" aria-hidden="true">⚙</span>
+    <span class="tab-icon">{{template "_icon" "settings"}}</span>
   </a>
 </nav>
 {{/* Asks the hx-confirm questions in place of the browser's confirm(), which

@@ -38,13 +38,13 @@
      Preserving them is safe precisely because the markup is static: what
      changes is the values, and those are not inside a preserved element. */}}
 <div class="transport" role="group">
-  <button id="tp-pause"  class="btn btn-outline-primary" hx-preserve="true" hx-post="/control/pause"  hx-target="#player">{{t "Pause"}}</button>
+  <button id="tp-pause"  class="btn btn-primary" hx-preserve="true" hx-post="/control/pause"  hx-target="#player">{{template "_icon" "pause"}}<span>{{t "Pause"}}</span></button>
   {{if not .Caps.NoMixer}}
-  <button id="tp-next"   class="btn btn-outline-primary" hx-preserve="true" hx-post="/control/next"   hx-target="#player">{{t "Next"}}</button>
+  <button id="tp-next"   class="btn btn-outline-primary" hx-preserve="true" hx-post="/control/next"   hx-target="#player">{{template "_icon" "next"}}<span>{{t "Next"}}</span></button>
   {{end}}
-  <button id="tp-skip"   class="btn btn-outline-primary" hx-preserve="true" hx-post="/control/skip"   hx-target="#player">{{t "Skip"}}</button>
-  <button id="tp-stop"   class="btn btn-outline-primary" hx-preserve="true" hx-post="/control/stop"   hx-target="#player">{{t "Stop"}}</button>
-  <button id="tp-repeat" class="btn btn-outline-primary" hx-preserve="true" hx-post="/control/repeat" hx-target="#player">{{t "Repeat"}}</button>
+  <button id="tp-skip"   class="btn btn-outline-primary" hx-preserve="true" hx-post="/control/skip"   hx-target="#player">{{template "_icon" "skip"}}<span>{{t "Skip"}}</span></button>
+  <button id="tp-stop"   class="btn btn-outline-primary" hx-preserve="true" hx-post="/control/stop"   hx-target="#player">{{template "_icon" "stop"}}<span>{{t "Stop"}}</span></button>
+  <button id="tp-repeat" class="btn btn-outline-primary" hx-preserve="true" hx-post="/control/repeat" hx-target="#player">{{template "_icon" "repeat"}}<span>{{t "Repeat"}}</span></button>
 </div>
 
 {{/* The mixer is the unit's own; a queue manager does not offer it. */}}
@@ -60,7 +60,7 @@
   <div class="control-actions">
     {{/* The device has no melody field in its status and the melody command
          takes no argument, so this is a toggle rather than on/off. */}}
-    <button id="melody-toggle" class="btn btn-outline-primary btn-step btn-wide"
+    <button id="melody-toggle" class="btn btn-outline-primary btn-wide"
             hx-preserve="true" hx-post="/control/melody" hx-target="#player">{{t "Toggle"}}</button>
   </div>
 </div>
@@ -71,10 +71,12 @@
 <div class="control-row">
   <span class="control-label">{{.Label}}</span>
   <div class="control-actions">
-    {{if .Reset}}<button id="{{.Reset}}-btn" class="btn btn-link btn-reset" hx-preserve="true" hx-post="/control/{{.Reset}}" hx-target="#player">{{t "reset"}}</button>{{end}}
-    <button id="{{.Action}}-down" class="btn btn-outline-primary btn-step" hx-preserve="true" hx-post="/control/{{.Action}}" hx-vals='{"v":"{{.Down}}"}' hx-target="#player">−</button>
-    <span class="control-value">{{signed .Value}}</span>
-    <button id="{{.Action}}-up" class="btn btn-outline-primary btn-step" hx-preserve="true" hx-post="/control/{{.Action}}" hx-vals='{"v":"{{.Up}}"}' hx-target="#player">+</button>
+    {{if .Reset}}<button id="{{.Reset}}-btn" class="btn btn-outline-secondary btn-reset" hx-preserve="true" hx-post="/control/{{.Reset}}" hx-target="#player">{{t "reset"}}</button>{{end}}
+    <div class="stepper">
+      <button id="{{.Action}}-down" aria-label="{{.Label}} −" class="btn btn-outline-primary btn-step" hx-preserve="true" hx-post="/control/{{.Action}}" hx-vals='{"v":"{{.Down}}"}' hx-target="#player">{{template "_icon" "minus"}}</button>
+      <span class="control-value">{{signed .Value}}</span>
+      <button id="{{.Action}}-up" aria-label="{{.Label}} +" class="btn btn-outline-primary btn-step" hx-preserve="true" hx-post="/control/{{.Action}}" hx-vals='{"v":"{{.Up}}"}' hx-target="#player">{{template "_icon" "plus"}}</button>
+    </div>
   </div>
 </div>
 {{end}}
@@ -83,11 +85,13 @@
 <div class="control-row">
   <span class="control-label">{{.Label}}</span>
   <div class="control-actions">
-    <button id="{{.Action}}-down" class="btn btn-outline-primary btn-step" hx-preserve="true"
-            hx-post="/control/{{.Action}}" hx-vals='{"v":"{{.Down}}"{{if .Mic}},"mic":"{{.Mic}}"{{end}}}' hx-target="#player">−</button>
-    <span class="control-value">{{if lt .Value 0}}—{{else}}{{.Value}}{{end}}</span>
-    <button id="{{.Action}}-up" class="btn btn-outline-primary btn-step" hx-preserve="true"
-            hx-post="/control/{{.Action}}" hx-vals='{"v":"{{.Up}}"{{if .Mic}},"mic":"{{.Mic}}"{{end}}}' hx-target="#player">+</button>
+    <div class="stepper">
+      <button id="{{.Action}}-down" aria-label="{{.Label}} −" class="btn btn-outline-primary btn-step" hx-preserve="true"
+              hx-post="/control/{{.Action}}" hx-vals='{"v":"{{.Down}}"{{if .Mic}},"mic":"{{.Mic}}"{{end}}}' hx-target="#player">{{template "_icon" "minus"}}</button>
+      <span class="control-value">{{if lt .Value 0}}—{{else}}{{.Value}}{{end}}</span>
+      <button id="{{.Action}}-up" aria-label="{{.Label}} +" class="btn btn-outline-primary btn-step" hx-preserve="true"
+              hx-post="/control/{{.Action}}" hx-vals='{"v":"{{.Up}}"{{if .Mic}},"mic":"{{.Mic}}"{{end}}}' hx-target="#player">{{template "_icon" "plus"}}</button>
+    </div>
   </div>
 </div>
 {{end}}

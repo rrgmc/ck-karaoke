@@ -1,0 +1,42 @@
+{{/* The app's icons, drawn inline on a 24-unit grid: {{template "_icon" "plus"}}.
+
+     Drawn rather than written as glyphs, because a phone picks its own font for
+     characters such as ▶ and ⚙, sometimes the emoji one, and they arrive in a
+     different size and colour on every platform. Inline rather than <img>, so a
+     list of songs costs no request per row and an icon takes the colour of the
+     button around it. app.css sizes them in em.
+
+     Each is written on one line with no whitespace around it, so a button holds
+     its icon and nothing else. An icon has no name of its own: the button needs
+     a label or an aria-label. */}}
+{{define "_icon"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+{{- if eq . "plus"}}<path d="M12 5v14M5 12h14"/>
+{{- else if eq . "minus"}}<path d="M5 12h14"/>
+{{- else if eq . "close"}}<path d="M6 6l12 12M18 6L6 18"/>
+{{- else if eq . "check"}}<path d="M5 12.5l4.5 4.5L19 7.5"/>
+{{- else if eq . "up"}}<path d="M12 19V5M6 11l6-6 6 6"/>
+{{- else if eq . "down"}}<path d="M12 5v14M6 13l6 6 6-6"/>
+{{- else if eq . "left"}}<path d="M15 5l-7 7 7 7"/>
+{{- else if eq . "right"}}<path d="M9 5l7 7-7 7"/>
+{{- else if eq . "more"}}<g class="icon-fill"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></g>
+{{- else if eq . "search"}}<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5"/>
+{{- else if eq . "star"}}<path d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>
+{{- else if eq . "star-on"}}<path class="icon-fill" d="M12 3.2l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 17l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8z"/>
+{{- else if eq . "play"}}<path class="icon-fill" d="M8 5.5v13l10.5-6.5z"/>
+{{- else if eq . "pause"}}<path class="icon-fill" d="M7.5 5.5h2v13h-2zM14.5 5.5h2v13h-2z"/>
+{{- else if eq . "stop"}}<path class="icon-fill" d="M7 7h10v10H7z"/>
+{{- else if eq . "next"}}<path class="icon-fill" d="M6 6v12l9-6z"/><path d="M18.5 6v12"/>
+{{- else if eq . "skip"}}<path class="icon-fill" d="M4 7v10l7-5zM13 7v10l7-5z"/>
+{{- else if eq . "repeat"}}<path d="M17 3l3.5 3.5L17 10M20 6.5H8a4.5 4.5 0 0 0-4.5 4.5v.5M7 21l-3.5-3.5L7 14M4 17.5h12a4.5 4.5 0 0 0 4.5-4.5v-.5"/>
+{{- else if eq . "note"}}<path d="M9.5 17.5V6l10-2v11.5"/><circle cx="6.8" cy="17.5" r="2.7"/><circle cx="16.8" cy="15.5" r="2.7"/>
+{{- else if eq . "queue"}}<path d="M4 6h16M4 12h9M4 18h9"/><path class="icon-fill" d="M17 11.5v7l4.5-3.5z"/>
+{{- else if eq . "person"}}<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.6-4 3.6-6 7.5-6s6.9 2 7.5 6"/>
+{{- else if eq . "settings"}}<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/>
+{{- else if eq . "sync"}}<path d="M4 8.5h15M15 4.5l4 4-4 4M20 15.5H5M9 11.5l-4 4 4 4"/>
+{{- else if eq . "pencil"}}<path d="M4.5 19.5l1-4.5L16 4.5l3.5 3.5L9 18.5z"/>
+{{- else if eq . "refresh"}}<path d="M19.5 12a7.5 7.5 0 1 1-2.3-5.4L20 9M20 4v5h-5"/>
+{{- else if eq . "download"}}<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>
+{{- else if eq . "upload"}}<path d="M12 15V4M7 8.5l5-5 5 5M5 20h14"/>
+{{- else if eq . "send"}}<path d="M7 17L17 7M8.5 7H17v8.5"/>
+{{- else if eq . "receive"}}<path d="M17 7L7 17M15.5 17H7V8.5"/>
+{{- end}}</svg>{{end}}

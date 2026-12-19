@@ -32,15 +32,16 @@
       <input type="hidden" name="mode" value="{{.Mode}}">
       {{if .ArtistID}}<input type="hidden" name="artist" value="{{.ArtistID}}">{{end}}
       {{if .FolderID}}<input type="hidden" name="folder" value="{{.FolderID}}">{{end}}
-      <div class="input-group">
+      <div class="search-box">
+        {{template "_icon" "search"}}
         <input id="q" name="q" type="search" class="form-control"
                placeholder="{{.Placeholder}}" value="{{.Query}}"
                autocomplete="off" autocapitalize="off" enterkeyhint="search">
-        <button type="button" class="btn btn-outline-secondary btn-clear"
+        <button type="button" class="btn btn-clear"
                 aria-label="{{t "Clear search"}}"
                 hx-get="/?mode={{.Mode}}{{if .ArtistID}}&artist={{.ArtistID}}{{end}}{{if .FolderID}}&folder={{.FolderID}}{{end}}&fragment=browse"
                 hx-include="#lan, #letter"
-                hx-target="#browse" hx-swap="outerHTML" hx-push-url="false">✕</button>
+                hx-target="#browse" hx-swap="outerHTML" hx-push-url="false">{{template "_icon" "close"}}</button>
       </div>
       <div class="filter-row">
         {{if and .Languages .UsesLanguage}}
@@ -79,7 +80,7 @@
                 aria-pressed="{{if .ShowExtraActions}}true{{else}}false{{end}}"
                 hx-get="/?mode={{.Mode}}{{if .ArtistID}}&artist={{.ArtistID}}{{end}}{{if .FolderID}}&folder={{.FolderID}}{{end}}&actions={{if .ShowExtraActions}}0{{else}}1{{end}}&fragment=browse"
                 hx-include="#q, #lan, #letter"
-                hx-target="#browse" hx-swap="outerHTML" hx-push-url="false">⋯</button>
+                hx-target="#browse" hx-swap="outerHTML" hx-push-url="false">{{template "_icon" "more"}}</button>
 
         {{if .ShowingFolders}}
         {{/* A checkbox and its label rather than a <details>, because the panel
@@ -89,7 +90,7 @@
              search form never submits it. */}}
         <input type="checkbox" id="newfolder" class="reveal-input">
         <label for="newfolder" class="btn btn-sm btn-outline-primary newfolder-btn"
-               title="{{t "New folder"}}">+ {{t "Folder"}}</label>
+               title="{{t "New folder"}}">{{template "_icon" "plus"}} {{t "Folder"}}</label>
         {{end}}
 
         {{/* Sync is a folder-scoped action and lives only here. Offering it on
@@ -98,7 +99,7 @@
         {{if .InFolder}}
         <a class="btn btn-sm btn-outline-primary sync-btn" href="/favorites/sync/{{.FolderID}}"
            title="{{t "Sync %s with another device" .Folder.Name}}"
-           aria-label="{{t "Sync this folder with another device"}}">⇄ {{t "Sync"}}</a>
+           aria-label="{{t "Sync this folder with another device"}}">{{template "_icon" "sync"}} {{t "Sync"}}</a>
 
         {{/* Renaming lives inside the folder rather than on the list: it is the
              one place the name is already the subject. A checkbox and label
@@ -107,7 +108,7 @@
              phone; the title and the label name it. */}}
         <input type="checkbox" id="renamefolder" class="reveal-input">
         <label for="renamefolder" class="btn btn-sm btn-outline-primary rename-btn"
-               title="{{t "Rename"}}" aria-label="{{t "Rename"}}">✎</label>
+               title="{{t "Rename"}}" aria-label="{{t "Rename"}}">{{template "_icon" "pencil"}}</label>
         {{end}}
       </div>
     </form>
@@ -130,17 +131,17 @@
 
     {{if .ArtistID}}
     <div class="artist-header">
-      <a class="btn btn-sm btn-outline-primary back-btn" href="/?mode=artists">‹ {{t "All artists"}}</a>
+      <a class="btn btn-sm btn-outline-primary back-btn" href="/?mode=artists">{{template "_icon" "left"}} {{t "All artists"}}</a>
       <span class="artist-name">{{.Artist.Name}}</span>
     </div>
     {{end}}
 
     {{if .FolderID}}
     <div class="artist-header">
-      <a class="btn btn-sm btn-outline-primary back-btn" href="/?mode=favorites">‹ {{t "All folders"}}</a>
+      <a class="btn btn-sm btn-outline-primary back-btn" href="/?mode=favorites">{{template "_icon" "left"}} {{t "All folders"}}</a>
       <span class="artist-name">{{.Folder.Name}}</span>
     </div>
-    {{/* Opened by the ✎ button in the row above, like the new-folder panel.
+    {{/* Opened by the rename button in the row above, like the new-folder panel.
          Placed after the folder name, so it opens right below what it changes. */}}
     <form class="rename-form input-group input-group-sm"
           hx-post="/favorites/folders/{{.FolderID}}/rename?mode=favorites&folder={{.FolderID}}&fragment=browse"

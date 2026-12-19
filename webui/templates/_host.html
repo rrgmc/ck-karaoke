@@ -18,11 +18,11 @@
         <div class="song-sub">{{.Artist}}{{if .Singer}} <span class="queued-by">{{.Singer}}</span>{{end}}</div>
         <div class="song-actions">
           <button class="btn btn-primary icon-btn" title="{{t "Accept"}}" aria-label="{{t "Accept"}}"
-                  hx-post="/host/accept" hx-vals='{"id":"{{.ID}}"}' hx-target="#host">✓</button>
+                  hx-post="/host/accept" hx-vals='{"id":"{{.ID}}"}' hx-target="#host">{{template "_icon" "check"}}</button>
           <button class="btn btn-outline-primary icon-btn" title="{{t "Accept and play next"}}" aria-label="{{t "Accept and play next"}}"
-                  hx-post="/host/accept-next" hx-vals='{"id":"{{.ID}}"}' hx-target="#host">↑</button>
+                  hx-post="/host/accept-next" hx-vals='{"id":"{{.ID}}"}' hx-target="#host">{{template "_icon" "up"}}</button>
           <button class="btn btn-outline-danger icon-btn" title="{{t "Decline"}}" aria-label="{{t "Decline"}}"
-                  hx-post="/host/decline" hx-vals='{"id":"{{.ID}}"}' hx-target="#host">✕</button>
+                  hx-post="/host/decline" hx-vals='{"id":"{{.ID}}"}' hx-target="#host">{{template "_icon" "close"}}</button>
         </div>
       </div>
     </li>

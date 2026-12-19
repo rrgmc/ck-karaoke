@@ -1068,8 +1068,11 @@ func (s *Server) songAction(w http.ResponseWriter, r *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	fmt.Fprintf(w, `<span class="badge text-bg-secondary">%s</span>`,
-		template.HTMLEscapeString(label))
+	class := "done-chip"
+	if acked {
+		class += " done-good"
+	}
+	fmt.Fprintf(w, `<span class="%s">%s</span>`, class, template.HTMLEscapeString(label))
 
 	// Queueing something changes the list, so pull a fresh one for the Queue tab.
 	s.refreshQueue()

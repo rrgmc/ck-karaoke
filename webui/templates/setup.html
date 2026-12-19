@@ -42,7 +42,7 @@
   {{if .HasSongs}}
   <p class="text-secondary small">{{tn .Songs.Songs "%d song" "%d songs"}}</p>
   {{/* A plain link, not htmx: the response is a file. */}}
-  <a class="btn btn-outline-primary" href="/songlist/song.db">⇩ {{t "Save the song list"}}</a>
+  <a class="btn btn-outline-primary" href="/songlist/song.db">{{template "_icon" "download"}} {{t "Save the song list"}}</a>
   <p class="text-secondary small mt-2">{{t "Another phone with this app can import the file on its Songs tab, when it cannot reach the karaoke machine to download the list itself."}}</p>
   {{else}}
   <p class="text-secondary small">{{t "There is no song list yet."}}</p>
@@ -53,7 +53,7 @@
        it lives here rather than beside any one folder. A plain link: the
        backup pages are ordinary navigations. */}}
   <h3 class="h6 mt-3">{{t "Favorites"}}</h3>
-  <a class="btn btn-outline-primary" href="/favorites/backup">⇩ {{t "Save or restore all favorites"}}</a>
+  <a class="btn btn-outline-primary" href="/favorites/backup">{{template "_icon" "download"}} {{t "Save or restore all favorites"}}</a>
 </section>
 {{end}}
 

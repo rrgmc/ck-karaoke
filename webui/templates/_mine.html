@@ -31,7 +31,7 @@
       <div class="song-actions">
         <button class="btn btn-outline-danger icon-btn" title="{{t "Withdraw"}}" aria-label="{{t "Withdraw"}}"
                 hx-post="/mine/{{.ID}}/withdraw" hx-target="#mine"
-                hx-confirm="{{t "Withdraw “%s”?" (or .Title (t "Song %s" .SongID))}}">✕</button>
+                hx-confirm="{{t "Withdraw “%s”?" (or .Title (t "Song %s" .SongID))}}">{{template "_icon" "close"}}</button>
       </div>
       {{end}}
     </div>
