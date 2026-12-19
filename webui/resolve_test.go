@@ -3,10 +3,13 @@ package webui
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+
+	"github.com/rrgmc/ck-karaoke/protocol"
 )
 
 // With searchFirst, Run searches before it dials. The search here lasts until
@@ -99,5 +102,23 @@ func TestDeviceWithoutAnAddressKeepsSearching(t *testing.T) {
 	case <-done:
 	case <-time.After(5 * time.Second):
 		t.Fatal("Run did not return")
+	}
+}
+
+// Before Run, a device with no address is still being looked for, and one with
+// an address is offline.
+func TestDeviceStartingErrorDependsOnTheAddress(t *testing.T) {
+	for _, tt := range []struct {
+		name, addr string
+		want       error
+	}{
+		{"no address", "", ErrNoDevice},
+		{"an address", "127.0.0.1:1", ErrOffline},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			d := NewDevice(tt.addr, protocol.Identity{}, slog.New(slog.DiscardHandler), nil)
+			assert.False(t, d.Online())
+			assert.ErrorIs(t, d.LastError(), tt.want)
+		})
 	}
 }
