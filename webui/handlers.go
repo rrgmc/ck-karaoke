@@ -36,6 +36,8 @@ type pageData struct {
 	Catalogue     catalog.Info
 	// AppName names the build in the window title.
 	AppName string
+	// Accent names the build's accent colour, or is empty for the default.
+	Accent string
 	// PeerApp names the other app on this phone that favorites can be sent
 	// to, or is empty.
 	PeerApp string

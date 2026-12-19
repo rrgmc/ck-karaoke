@@ -1,0 +1,1 @@
+- CK Queue Remote's buttons are amber, the colour of its icon, so it is easy to tell from CK Karaoke.
