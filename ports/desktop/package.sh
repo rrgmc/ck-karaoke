@@ -32,6 +32,19 @@ set -euo pipefail
 
 fail() { echo "package.sh: $*" >&2; exit 1; }
 
+# make_dmg <volume name> <folder> <dmg>. hdiutil sometimes fails with "Resource
+# busy" while another process, such as Spotlight, still reads the volume it
+# made, and works when run again.
+make_dmg() {
+    local try
+    for try in 1 2 3 4 5; do
+        hdiutil create -volname "$1" -srcfolder "$2" -ov -format UDZO "$3" && return
+        echo "package.sh: hdiutil create failed (try $try of 5)" >&2
+        [ "$try" = 5 ] || sleep 5
+    done
+    fail "could not create $3"
+}
+
 # What differs between the two apps: the name, which Wails uses for the window,
 # the installer and the bundle; the executable and file names; the macOS bundle
 # identifier; and the icon.
@@ -125,7 +138,7 @@ case "$(uname -s)" in
         stage=$(mktemp -d)
         ditto "$app" "$stage/$(basename "$app")"
         ln -s /Applications "$stage/Applications"
-        hdiutil create -volname "$name" -srcfolder "$stage" -ov -format UDZO "$dmg"
+        make_dmg "$name" "$stage" "$dmg"
         rm -rf "$stage"
         hdiutil verify "$dmg"
 
