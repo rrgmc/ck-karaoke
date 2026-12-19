@@ -5,56 +5,121 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Queue Manager</title>
 <style>
+/* The look of the phone apps' web UI (webui/static/app.css), in CK Karaoke's
+   teal like the queue manager's own icon, with a dark version. --accent fills,
+   --accent-soft is the tint behind a secondary button and --accent-ink the
+   text on that tint. */
 :root {
-  --bg: #f6f7f9; --card: #fff; --text: #1c2330; --muted: #5d6675; --line: #dde1e7;
-  --accent: #1f6fd1; --accent-text: #fff; --ok: #1d8a4a; --bad: #c0392b; --warn: #b7791f;
+  color-scheme: light dark;
+  --bg: #f3f3fa; --card: #fff; --text: #17153b; --muted: #66647f; --line: #e6e5f0; --field: #f3f3fa;
+  --accent: #0b7a70; --accent-text: #fff; --accent-press: #075e56;
+  --accent-ink: #075e56; --accent-soft: #e0f5f2; --accent-soft-press: #c0e7e1;
+  --danger-ink: #b3261e; --danger-soft: #fdeceb; --danger-soft-press: #f8d2cf;
+  --ok: #198754; --bad: #dc3545; --warn: #f0a500; --warn-soft: #fff6df;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #14171c; --card: #1d2128; --text: #e6e9ee; --muted: #9aa3b2; --line: #2e343d;
-    --accent: #4b93ec; --accent-text: #0b1220; --ok: #43c07a; --bad: #ef6b5b; --warn: #e0a64a; }
+  :root {
+    --bg: #12111f; --card: #1c1b2e; --text: #e9e8f4; --muted: #a3a1bb; --line: #302e47; --field: #29273f;
+    --accent: #2fb5a7; --accent-text: #06211e; --accent-press: #57cbbf;
+    --accent-ink: #7fdcd1; --accent-soft: #143d3a; --accent-soft-press: #1c524d;
+    --danger-ink: #ff9d94; --danger-soft: #47211f; --danger-soft-press: #5e2b28;
+    --ok: #43c07a; --bad: #ef6b5b; --warn: #e0a64a; --warn-soft: #352a15;
+  }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); background: var(--card); }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line); background: var(--card); }
 header h1 { font-size: 18px; margin: 0; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--bad); display: inline-block; margin-right: 6px; }
 .dot.on { background: var(--ok); }
-nav { display: flex; gap: 4px; margin-left: auto; }
-nav button { background: none; color: var(--muted); border: 1px solid transparent; }
-nav button.active { color: var(--text); border-color: var(--line); background: var(--bg); }
 main { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; }
-section { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
-section h2 { font-size: 15px; margin: 0 0 10px; }
+section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; min-width: 0; }
+section h2 { font-size: 16px; margin: 0 0 10px; }
 .muted { color: var(--muted); }
-button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--text); cursor: pointer; }
-button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
-button.danger { color: var(--bad); }
-button.small { padding: 2px 8px; font-size: 13px; }
-button:disabled { opacity: .5; cursor: default; }
-input, select { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--text); }
+
+/* Two weights, as in the apps: filled for the one main action, tinted for the
+   rest, and red for what removes something. */
+button {
+  font: inherit; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 38px; padding: 6px 14px; border: 0; border-radius: 12px;
+  background: var(--accent-soft); color: var(--accent-ink); cursor: pointer;
+  transition: background-color .15s, color .15s, transform .1s;
+}
+button:hover { background: var(--accent-soft-press); }
+button:active { transform: scale(.95); }
+button.primary { background: var(--accent); color: var(--accent-text); }
+button.primary:hover { background: var(--accent-press); }
+button.danger { background: var(--danger-soft); color: var(--danger-ink); }
+button.danger:hover { background: var(--danger-soft-press); }
+button.small { min-height: 32px; padding: 4px 12px; font-size: 14px; }
+button.round { width: 34px; min-height: 34px; padding: 0; border-radius: 50%; }
+button:disabled { opacity: .4; cursor: default; transform: none; }
+button:disabled:hover { background: var(--accent-soft); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { button { transition: none; } button:active { transform: none; } }
+.icon { width: 1.25em; height: 1.25em; flex: none; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* The page switch is one segmented control, and a stepper is one pill. */
+nav { display: flex; gap: 4px; margin-left: auto; padding: 4px; border-radius: 14px; background: var(--field); }
+nav button { min-height: 32px; padding: 4px 14px; border-radius: 10px; background: none; color: var(--muted); }
+nav button:hover { background: none; color: var(--text); }
+nav button.active, nav button.active:hover { background: var(--card); color: var(--accent-ink); box-shadow: 0 1px 3px rgb(23 21 59 / .16); }
+.stepper { display: inline-flex; align-items: center; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); }
+.stepper span { min-width: 2em; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+input, select { font: inherit; min-height: 38px; padding: 6px 12px; border: 1px solid transparent; border-radius: 12px; background: var(--field); color: var(--text); max-width: 100%; }
+input[type="checkbox"], input[type="radio"] { min-height: 0; width: 17px; height: 17px; margin: 0; flex: none; transform: translateY(3px); accent-color: var(--accent); }
+input[type="range"] { padding: 0; accent-color: var(--accent); }
+select.small { min-height: 32px; padding: 4px 8px; font-size: 14px; }
 table { width: 100%; border-collapse: collapse; }
-th, td { text-align: left; padding: 6px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+tbody tr:last-child > * { border-bottom: 0; }
 th { font-size: 12px; color: var(--muted); font-weight: 600; }
-td.actions { white-space: nowrap; text-align: right; }
+td.actions { text-align: right; }
+td.actions > div { display: flex; gap: 6px; justify-content: flex-end; }
 .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 label.row { flex-wrap: nowrap; align-items: baseline; margin-bottom: 6px; }
-.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
-.now-title { font-size: 20px; font-weight: 600; }
-.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 8px 0; }
+td .row { flex-wrap: nowrap; }
+.mixer { margin-left: auto; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: 16px; }
+.now-title { font-size: 22px; font-weight: 700; }
+.bar { height: 6px; background: var(--accent-soft); border-radius: 3px; overflow: hidden; margin: 10px 0 14px; }
 .bar > div { height: 100%; background: var(--accent); width: 0; }
-.notice { border-left: 3px solid var(--warn); padding: 8px 12px; background: var(--bg); margin-bottom: 10px; }
+.notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-left: 4px solid var(--warn); border-radius: 12px; padding: 10px 14px; background: var(--warn-soft); margin-bottom: 14px; }
+.notice > span { flex: 1 1 300px; }
 label.field { display: grid; gap: 4px; margin-bottom: 10px; }
 label.field span { font-size: 13px; color: var(--muted); }
-.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 6px; display: none; max-width: calc(100% - 32px); }
+.toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; display: none; max-width: calc(100% - 32px); }
 .hidden { display: none; }
-dialog { border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--text); max-width: min(420px, calc(100% - 32px)); }
+dialog { border: 0; border-radius: 16px; padding: 20px; background: var(--card); color: var(--text); max-width: min(420px, calc(100% - 32px)); box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
 dialog::backdrop { background: rgb(0 0 0 / .4); }
-dialog p { margin: 0 0 14px; overflow-wrap: anywhere; }
+dialog p { margin: 0 0 16px; overflow-wrap: anywhere; }
 dialog .row { justify-content: flex-end; }
-@media (max-width: 600px) { th.opt, td.opt { display: none; } }
+@media (max-width: 600px) {
+  th.opt, td.opt { display: none; }
+  .mixer { margin-left: 0; }
+  td .row, td.actions > div { flex-wrap: wrap; }
+  /* Two by two, which leaves the room to the song's name. */
+  td.moves > div { width: 74px; margin-left: auto; }
+}
 </style>
 </head>
 <body>
+<!-- The icons, the same drawings as webui/templates/_icon.html. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M8 5.5v13l10.5-6.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" d="M7.5 5.5h2v13h-2zM14.5 5.5h2v13h-2z"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><path fill="currentColor" d="M7 7h10v10H7z"/></symbol>
+  <symbol id="i-skip" viewBox="0 0 24 24"><path fill="currentColor" d="M4 7v10l7-5zM13 7v10l7-5z"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="M17 3l3.5 3.5L17 10M20 6.5H8a4.5 4.5 0 0 0-4.5 4.5v.5M7 21l-3.5-3.5L7 14M4 17.5h12a4.5 4.5 0 0 0 4.5-4.5v-.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-top" viewBox="0 0 24 24"><path d="M5 4h14M12 20V9M6 15l6-6 6 6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L20.5 20.5"/></symbol>
+</svg>
 <header>
   <h1 id="name">Queue Manager</h1>
   <span><span id="dot" class="dot"></span><span id="conn">Unit not connected</span></span>
@@ -67,8 +132,8 @@ dialog .row { justify-content: flex-end; }
 <main id="op">
   <section>
     <div id="hold" class="notice hidden">
-      Playback is held: the evening was kept from the last run, or a host pressed Stop. Nothing starts until Play.
-      <button class="small" onclick="api('POST','/transport/play')">Play</button>
+      <span>Playback is held: the evening was kept from the last run, or a host pressed Stop. Nothing starts until Play.</span>
+      <button class="small" onclick="api('POST','/transport/play')"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Play</button>
       <button class="small danger" onclick="newEvening()">New evening</button>
     </div>
     <div class="muted" id="np-label">Now playing</div>
@@ -76,15 +141,19 @@ dialog .row { justify-content: flex-end; }
     <div class="muted" id="np-sub"></div>
     <div class="bar"><div id="np-bar"></div></div>
     <div class="row">
-      <button onclick="api('POST','/transport/play')">Play</button>
-      <button onclick="api('POST','/transport/pause')">Pause</button>
-      <button onclick="api('POST','/transport/restart')">Restart</button>
-      <button onclick="api('POST','/transport/skip')">Skip</button>
-      <button class="danger" onclick="api('POST','/transport/stop')">Stop</button>
-      <span class="muted" style="margin-left:auto">Key</span>
-      <button class="small" onclick="setKey(-1)">−</button><span id="key">0</span><button class="small" onclick="setKey(1)">+</button>
-      <span class="muted">Volume</span>
-      <input type="range" id="vol" min="0" max="12" step="1" onchange="setVolume(this.value)">
+      <button class="primary" onclick="api('POST','/transport/play')"><svg class="icon" aria-hidden="true"><use href="#i-play"/></svg>Play</button>
+      <button onclick="api('POST','/transport/pause')"><svg class="icon" aria-hidden="true"><use href="#i-pause"/></svg>Pause</button>
+      <button onclick="api('POST','/transport/restart')"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg>Restart</button>
+      <button onclick="api('POST','/transport/skip')"><svg class="icon" aria-hidden="true"><use href="#i-skip"/></svg>Skip</button>
+      <button class="danger" onclick="api('POST','/transport/stop')"><svg class="icon" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button>
+      <div class="row mixer">
+        <span class="muted">Key</span>
+        <div class="stepper">
+          <button class="round" aria-label="Key down" onclick="setKey(-1)"><svg class="icon" aria-hidden="true"><use href="#i-minus"/></svg></button><span id="key">0</span><button class="round" aria-label="Key up" onclick="setKey(1)"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        </div>
+        <label class="muted" for="vol">Volume</label>
+        <input type="range" id="vol" min="0" max="12" step="1" onchange="setVolume(this.value)">
+      </div>
     </div>
   </section>
 
@@ -95,7 +164,7 @@ dialog .row { justify-content: flex-end; }
         <tbody id="queue"></tbody></table>
       <div class="row" style="margin-top:10px">
         <input id="add-number" placeholder="Song number" inputmode="numeric" size="10">
-        <button onclick="addSong()">Add with no singer</button>
+        <button onclick="addSong()"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add with no singer</button>
       </div>
     </section>
 
@@ -116,7 +185,7 @@ dialog .row { justify-content: flex-end; }
       <tbody id="singers"></tbody></table>
     <div class="row" style="margin-top:10px">
       <input id="new-singer" placeholder="Name (empty for a guest)" size="22">
-      <button onclick="createSinger()">Add a singer with no phone</button>
+      <button onclick="createSinger()"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg>Add a singer with no phone</button>
     </div>
   </section>
 </main>
@@ -133,7 +202,7 @@ dialog .row { justify-content: flex-end; }
         <p class="muted" style="margin-top:0">The unit is found by model and database id, because its address changes. Empty fields match any unit.</p>
         <label class="field"><span>Model</span><input name="model"></label>
         <label class="field"><span>Database id</span><input name="database_id"></label>
-        <div class="row"><button type="button" onclick="findUnits()">Find units on the network</button></div>
+        <div class="row"><button type="button" onclick="findUnits()"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg>Find units on the network</button></div>
         <table><tbody id="units"></tbody></table>
       </section>
       <section>
@@ -209,6 +278,7 @@ async function api(method, path, body) {
 }
 
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function icon(name) { return `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`; }
 function mmss(ms) { if (!ms) return ""; const s = Math.round(ms / 1000); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
 function singerName(id) {
   const s = singers.find(x => x.id === id);
@@ -234,12 +304,12 @@ function renderQueue(q) {
     <td>${esc(e.title)} <span class="muted">${esc(e.artist ?? "")} #${e.number}</span></td>
     <td>${e.seat === null ? '<span class="muted">no singer</span>' : esc(e.singer ?? singerName(e.seat))}</td>
     <td class="opt">${mmss(e.duration_ms)}</td>
-    <td class="actions">
-      <button class="small" title="Play next" onclick="move(${e.id},0)" ${i === 0 ? "disabled" : ""}>⤒</button>
-      <button class="small" title="Up" onclick="move(${e.id},${i - 1})" ${i === 0 ? "disabled" : ""}>↑</button>
-      <button class="small" title="Down" onclick="move(${e.id},${i + 1})" ${i === q.entries.length - 1 ? "disabled" : ""}>↓</button>
-      <button class="small danger" title="Remove" onclick="api('DELETE','/queue/${e.id}')">✕</button>
-    </td></tr>`).join("") || '<tr><td colspan="5" class="muted">The queue is empty.</td></tr>';
+    <td class="actions moves"><div>
+      <button class="round" title="Play next" aria-label="Play next" onclick="move(${e.id},0)" ${i === 0 ? "disabled" : ""}>${icon("top")}</button>
+      <button class="round" title="Up" aria-label="Up" onclick="move(${e.id},${i - 1})" ${i === 0 ? "disabled" : ""}>${icon("up")}</button>
+      <button class="round" title="Down" aria-label="Down" onclick="move(${e.id},${i + 1})" ${i === q.entries.length - 1 ? "disabled" : ""}>${icon("down")}</button>
+      <button class="round danger" title="Remove" aria-label="Remove" onclick="api('DELETE','/queue/${e.id}')">${icon("close")}</button>
+    </div></td></tr>`).join("") || '<tr><td colspan="5" class="muted">The queue is empty.</td></tr>';
 }
 
 function renderRequests(r) {
@@ -250,11 +320,11 @@ function renderRequests(r) {
   $("waiting").innerHTML = waiting.map(x => `<tr>
     <td>${esc(singerName(x.singer))}</td>
     <td>${esc(x.title)} <span class="muted">#${x.number}</span></td>
-    <td class="actions">
+    <td class="actions"><div>
       <button class="small" onclick="api('POST','/requests/${x.id}/accept',{next:true})">Next</button>
       <button class="small" onclick="api('POST','/requests/${x.id}/accept',{next:false})">Accept</button>
       <button class="small danger" onclick="api('POST','/requests/${x.id}/decline')">Decline</button>
-    </td></tr>`).join("") || '<tr><td colspan="3" class="muted">Nothing waits.</td></tr>';
+    </div></td></tr>`).join("") || '<tr><td colspan="3" class="muted">Nothing waits.</td></tr>';
   renderSingers();
 }
 
@@ -269,12 +339,12 @@ function renderSingers() {
     <td>${esc(s.name ?? ("Guest " + s.guest))}</td>
     <td class="opt">${s.phone ? "yes" : '<span class="muted">no</span>'}</td>
     <td class="opt">${sung(s.id)}</td>
-    <td><input size="7" placeholder="number" inputmode="numeric" id="ask-${s.id}"><button class="small" onclick="askFor(${s.id})">Add</button></td>
-    <td class="actions">
+    <td><div class="row"><input size="7" placeholder="number" inputmode="numeric" id="ask-${s.id}"><button class="small" onclick="askFor(${s.id})">Add</button></div></td>
+    <td class="actions"><div>
       ${singers.length > 1 ? `<select class="small" onchange="merge(${s.id}, this.value, this)"><option value="">Merge into…</option>${singers.filter(o => o.id !== s.id).map(o => `<option value="${o.id}">${esc(o.name ?? ("Guest " + o.guest))}</option>`).join("")}</select>` : ""}
       ${s.name ? `<button class="small" title="Let the next phone that gives this name take the seat" onclick="api('POST','/singers/${s.id}/reissue').then(refreshSingers)">Free seat</button>` : ""}
       <button class="small danger" onclick="removeSinger(${s.id})">Remove</button>
-    </td></tr>`).join("") || '<tr><td colspan="5" class="muted">Nobody has registered yet.</td></tr>';
+    </div></td></tr>`).join("") || '<tr><td colspan="5" class="muted">Nobody has registered yet.</td></tr>';
   for (const [id, v] of Object.entries(typed)) if ($(id)) $(id).value = v;
   if (focused && focused.startsWith("ask-") && $(focused)) $(focused).focus();
 }
