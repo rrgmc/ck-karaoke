@@ -1,0 +1,46 @@
+# Publishes the project page, https://rrgmc.github.io/ck-karaoke/, from site/.
+# The repository's Pages source must be set to "GitHub Actions" (Settings,
+# Pages).
+name: Pages
+
+# The paths are the files site/build.sh copies.
+on:
+  push:
+    branches: [master]
+    paths:
+      - site/**
+      - docs/screenshots/**
+      - assets/icon/icon.svg
+      - webui/static/icon-180.png
+      - ports/android/play/feature-graphic.png
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time, and never cancel one halfway.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./site/build.sh "$RUNNER_TEMP/site"
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/site
+      - id: deployment
+        uses: actions/deploy-pages@v5

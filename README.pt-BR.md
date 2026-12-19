@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/rrgmc/ck-karaoke/actions/workflows/ci.yml/badge.svg)](https://github.com/rrgmc/ck-karaoke/actions/workflows/ci.yml)
 
-[English](README.md) | **Português (Brasil)**
+[English](README.md) | **Português (Brasil)** | [Site](https://rrgmc.github.io/ck-karaoke/pt-br/)
 
 O CK Karaoke transforma seu celular ou computador em um controle remoto para o
 seu aparelho de karaokê. Ele funciona com a família **Videoke VSK** e com
