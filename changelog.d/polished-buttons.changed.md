@@ -1,1 +1,0 @@
-- The app has a new look: clearer, larger buttons with proper icons, in the colours of the app icon.
