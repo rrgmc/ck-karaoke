@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Writes the download section of the release notes to stdout: one table per
-# application, with the main file for each platform. The release workflow puts
-# it above the notes GitHub generates.
+# Writes the release notes to stdout: one download table per application, with
+# the main file for each platform, then the version's section of CHANGELOG.md
+# when it has one. Run it from the repository root.
 #
 #   .github/release-notes.sh <dist-dir> <version> <owner/repo> <tag>
 #
@@ -69,3 +69,12 @@ row "iPhone and iPad, iOS 15 or later" "ck-queue-remote-$version-ios-unsigned.ip
 echo
 echo "\`SHA256SUMS.txt\` lists the checksum of every file. The \`.aab\` files are for Google Play; you do not need them."
 echo
+
+# The lines between this version's heading and the next one's.
+changes=$(awk -v heading="## [$version]" '
+    index($0, "## [") == 1 { inside = index($0, heading) == 1; next }
+    inside { print }
+' CHANGELOG.md)
+if [ -n "$changes" ]; then
+    printf "## What's changed\n%s\n" "$changes"
+fi
