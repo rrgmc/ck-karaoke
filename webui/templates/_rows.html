@@ -10,7 +10,7 @@
       <span class="song-name">{{.Name}}</span>
       <span class="song-sub">{{tn .Songs "%d song" "%d songs"}}</span>
     </a>
-    <span class="chevron">›</span>
+    <span class="chevron">{{template "_icon" "right"}}</span>
   </li>
   {{end}}
 {{else if .ShowingArtists}}
@@ -20,7 +20,7 @@
       <span class="song-name">{{.Name}}</span>
       <span class="song-sub">{{tn .Songs "%d song" "%d songs"}}</span>
     </a>
-    <span class="chevron">›</span>
+    <span class="chevron">{{template "_icon" "right"}}</span>
   </li>
   {{end}}
 {{else}}
@@ -34,9 +34,7 @@
       <div class="song-sub">{{.Artist}} <span class="song-id">#{{.ID}}</span></div>
       {{/* Icons rather than words, so three actions fit beside the artist name.
            Each keeps a title and an aria-label: the glyph alone is a guess for
-           a sighted reader and nothing at all for a screen reader. The text
-           variation selector on the triangle stops phones rendering it as a
-           colour emoji. */}}
+           a sighted reader and nothing at all for a screen reader. */}}
       {{/* Queueing is the ordinary action, so it carries the emphasis and is the
            only one shown by default. The other two cut ahead of the reserved
            list, which is not something to hand a stranger a one-tap target for
@@ -58,13 +56,8 @@
            target="_blank" is for the desktop browser; both wrappers intercept
            before it can mean anything.
 
-           The mark is drawn inline rather than written as a glyph, because ▶︎
-           two buttons along already means "play now" here and an emoji font
-           would arrive a different size. The <svg> touches the tags either side
-           with no whitespace: the anchor is an inline-block .btn, and a newline
-           would collapse to a real space on each side and widen this one button
-           past the 2rem its neighbours sit at. _star.html is written on one
-           line for the same reason. */}}
+           The mark is the YouTube badge rather than a plain triangle, because
+           the triangle two buttons along already means "play now" here. */}}
       <div class="song-actions">
         {{template "_star" (star .ID ($.IsFavorite .ID) false)}}
         <a class="btn btn-outline-secondary icon-btn"
@@ -77,18 +70,18 @@
              so the fair order applies to it like everybody else's. */}}
         {{if $.Caps.Requests}}
         <button class="btn btn-primary icon-btn" title="{{t "Request this song"}}" aria-label="{{t "Request this song"}}"
-                hx-post="/song/{{.ID}}/request" hx-target="#song-{{.ID}}" hx-swap="innerHTML">+</button>
+                hx-post="/song/{{.ID}}/request" hx-target="#song-{{.ID}}" hx-swap="innerHTML">{{template "_icon" "plus"}}</button>
         {{else}}
         <button class="btn btn-primary icon-btn" title="{{t "Add to queue"}}" aria-label="{{t "Add to queue"}}"
-                hx-post="/song/{{.ID}}/reserve" hx-target="#song-{{.ID}}" hx-swap="innerHTML">+</button>
+                hx-post="/song/{{.ID}}/reserve" hx-target="#song-{{.ID}}" hx-swap="innerHTML">{{template "_icon" "plus"}}</button>
         {{end}}
         {{if $.ShowExtraActions}}
         {{/* A queue manager keeps the order fair, so nothing cuts ahead. */}}
         {{if not $.Caps.NoCutAhead}}
         <button class="btn btn-outline-primary icon-btn" title="{{t "Play next"}}" aria-label="{{t "Play next"}}"
-                hx-post="/song/{{.ID}}/reserve-top" hx-target="#song-{{.ID}}" hx-swap="innerHTML">↑</button>
+                hx-post="/song/{{.ID}}/reserve-top" hx-target="#song-{{.ID}}" hx-swap="innerHTML">{{template "_icon" "up"}}</button>
         <button class="btn btn-outline-primary icon-btn" title="{{t "Play now"}}" aria-label="{{t "Play now"}}"
-                hx-post="/song/{{.ID}}/play" hx-target="#song-{{.ID}}" hx-swap="innerHTML">▶︎</button>
+                hx-post="/song/{{.ID}}/play" hx-target="#song-{{.ID}}" hx-swap="innerHTML">{{template "_icon" "play"}}</button>
         {{end}}
         {{/* Only inside a folder, where "remove" has somewhere to mean. Red, and
              behind a confirmation, because it is the one action here that takes
@@ -98,7 +91,7 @@
                 title="{{t "Remove from %s" $.Folder.Name}}" aria-label="{{t "Remove from this folder"}}"
                 hx-post="/favorites/folders/{{$.FolderID}}/remove/{{.ID}}?mode=favorites&folder={{$.FolderID}}&fragment=browse"
                 hx-confirm="{{t "Remove “%s” from %s?" .Title $.Folder.Name}}"
-                hx-target="#browse" hx-swap="outerHTML" hx-push-url="false">✕</button>
+                hx-target="#browse" hx-swap="outerHTML" hx-push-url="false">{{template "_icon" "close"}}</button>
         {{end}}
         {{end}}
       </div>

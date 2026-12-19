@@ -10,7 +10,7 @@
 
 {{with .Backup.Incoming}}
 <div class="sync-received">
-  <div class="sync-tick" aria-hidden="true">✓</div>
+  <div class="sync-tick">{{template "_icon" "check"}}</div>
   <div class="sync-received-what">
     <span class="sync-received-name">{{t "%s in %s" (tn .Songs "%d song" "%d songs") (tn (len .Folders) "%d folder" "%d folders")}}</span>
     {{if $.PeerApp}}<span class="song-sub">{{t "from %s" $.PeerApp}}</span>{{end}}

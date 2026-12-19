@@ -18,14 +18,14 @@
      only be a second way to reach the same DownloadListener. The header already
      carries the name. */}}
 <a class="sync-choice" href="/favorites/backup.xml">
-  <span class="sync-choice-icon" aria-hidden="true">⇩</span>
+  <span class="sync-choice-icon">{{template "_icon" "download"}}</span>
   <span class="sync-choice-text">
     <span class="sync-choice-name">{{t "Save a backup"}}</span>
     <span class="sync-choice-sub">
       {{t "%s in %s, as one file" (tn .Songs "%d song" "%d songs") (tn (len .Folders) "%d folder" "%d folders")}}
     </span>
   </span>
-  <span class="chevron">›</span>
+  <span class="chevron">{{template "_icon" "right"}}</span>
 </a>
 
 {{if $.PeerApp}}
@@ -33,12 +33,12 @@
      takes /favorites/backup.xml from this server and hands it to that app,
      which asks before adding anything. */}}
 <a class="sync-choice" href="ckpeer:backup">
-  <span class="sync-choice-icon" aria-hidden="true">⇄</span>
+  <span class="sync-choice-icon">{{template "_icon" "sync"}}</span>
   <span class="sync-choice-text">
     <span class="sync-choice-name">{{t "Send to %s" $.PeerApp}}</span>
     <span class="sync-choice-sub">{{t "Add every folder to %s on this phone" $.PeerApp}}</span>
   </span>
-  <span class="chevron">›</span>
+  <span class="chevron">{{template "_icon" "right"}}</span>
 </a>
 {{end}}
 {{else}}
@@ -46,12 +46,12 @@
 {{end}}
 
 <a class="sync-choice" href="/favorites/backup/import">
-  <span class="sync-choice-icon" aria-hidden="true">⇧</span>
+  <span class="sync-choice-icon">{{template "_icon" "upload"}}</span>
   <span class="sync-choice-text">
     <span class="sync-choice-name">{{t "Restore from a file"}}</span>
     <span class="sync-choice-sub">{{t "Add everything in a saved backup to what is here"}}</span>
   </span>
-  <span class="chevron">›</span>
+  <span class="chevron">{{template "_icon" "right"}}</span>
 </a>
 
 <p class="sync-intro">

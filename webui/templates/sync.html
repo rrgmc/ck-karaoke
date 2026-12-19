@@ -6,33 +6,33 @@
 {{/* Which device you are is the first thing to settle. The folder is already settled — sync is reachable only
      from inside one — so neither side has to ask which. */}}
 <a class="sync-choice" href="{{.Sync.Path}}/send">
-  <span class="sync-choice-icon" aria-hidden="true">↗</span>
+  <span class="sync-choice-icon">{{template "_icon" "send"}}</span>
   <span class="sync-choice-text">
     <span class="sync-choice-name">{{t "Send"}}</span>
     <span class="sync-choice-sub">{{t "Show a code for the other device to read"}}</span>
   </span>
-  <span class="chevron">›</span>
+  <span class="chevron">{{template "_icon" "right"}}</span>
 </a>
 
 <a class="sync-choice" href="{{.Sync.Path}}/receive">
-  <span class="sync-choice-icon" aria-hidden="true">↙</span>
+  <span class="sync-choice-icon">{{template "_icon" "receive"}}</span>
   <span class="sync-choice-text">
     <span class="sync-choice-name">{{t "Receive"}}</span>
     <span class="sync-choice-sub">{{t "Read a code and add its songs to %s" .Sync.Folder.Name}}</span>
   </span>
-  <span class="chevron">›</span>
+  <span class="chevron">{{template "_icon" "right"}}</span>
 </a>
 
 {{if and .PeerApp .Sync.Code}}
 {{/* The other app on this phone. The phone port handles the ckpeer: link and
      opens that app with this code, which asks there where to add the songs. */}}
 <a class="sync-choice" href="ckpeer:folder?code={{.Sync.Code}}">
-  <span class="sync-choice-icon" aria-hidden="true">⇄</span>
+  <span class="sync-choice-icon">{{template "_icon" "sync"}}</span>
   <span class="sync-choice-text">
     <span class="sync-choice-name">{{t "Send to %s" .PeerApp}}</span>
     <span class="sync-choice-sub">{{t "Add these songs to a folder in %s on this phone" .PeerApp}}</span>
   </span>
-  <span class="chevron">›</span>
+  <span class="chevron">{{template "_icon" "right"}}</span>
 </a>
 {{end}}
 
