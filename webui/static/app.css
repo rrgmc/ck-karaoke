@@ -11,12 +11,17 @@
   /* One step lighter than --muted, for text that is there when you look for it
      but should not compete with the song name. */
   --muted-light: #7d7b95;
-  /* The icon's indigo. --accent fills, --accent-soft is the tint behind a
-     secondary button and --accent-ink the text on that tint. */
-  --accent: #4338ca;
-  --accent-ink: #3730a3;
-  --accent-soft: #ecebfc;
-  --accent-soft-press: #d6d3f8;
+  /* The icon's teal, dark enough for white text. --accent fills, --accent-soft
+     is the tint behind a secondary button and --accent-ink the text on that
+     tint. The -rgb pair repeats the first two for Bootstrap, which wants the
+     channels on their own. */
+  --accent: #0b7a70;
+  --accent-rgb: 11, 122, 112;
+  --accent-press: #054a44;
+  --accent-ink: #075e56;
+  --accent-ink-rgb: 7, 94, 86;
+  --accent-soft: #e0f5f2;
+  --accent-soft-press: #c0e7e1;
   --danger-ink: #b3261e;
   --danger-soft: #fdeceb;
   --danger-soft-press: #f8d2cf;
@@ -36,9 +41,9 @@
 body {
   --bs-body-color: var(--ink);
   --bs-link-color: var(--accent-ink);
-  --bs-link-color-rgb: 55, 48, 163;
+  --bs-link-color-rgb: var(--accent-ink-rgb);
   --bs-link-hover-color: var(--accent);
-  --bs-link-hover-color-rgb: 67, 56, 202;
+  --bs-link-hover-color-rgb: var(--accent-rgb);
   background: var(--page-bg);
   color: var(--ink);
   padding-bottom: calc(var(--tabbar-height) + var(--safe-bottom));
@@ -80,11 +85,11 @@ body {
   --bs-btn-border-color: transparent;
   --bs-btn-hover-bg: var(--accent-ink);
   --bs-btn-hover-border-color: transparent;
-  --bs-btn-active-bg: #2b2586;
+  --bs-btn-active-bg: var(--accent-press);
   --bs-btn-active-border-color: transparent;
   --bs-btn-disabled-bg: var(--accent);
   --bs-btn-disabled-border-color: transparent;
-  --bs-btn-focus-shadow-rgb: 67, 56, 202;
+  --bs-btn-focus-shadow-rgb: var(--accent-rgb);
 }
 
 .btn-outline-primary,
@@ -108,7 +113,7 @@ body {
   --tint: var(--accent-soft);
   --tint-ink: var(--accent-ink);
   --tint-press: var(--accent-soft-press);
-  --bs-btn-focus-shadow-rgb: 67, 56, 202;
+  --bs-btn-focus-shadow-rgb: var(--accent-rgb);
 }
 
 .btn-outline-secondary {
@@ -136,7 +141,7 @@ body {
   --bs-btn-color: var(--accent-ink);
   --bs-btn-hover-color: var(--accent);
   --bs-btn-active-color: var(--accent);
-  --bs-btn-focus-shadow-rgb: 67, 56, 202;
+  --bs-btn-focus-shadow-rgb: var(--accent-rgb);
   text-decoration: none;
 }
 
@@ -165,7 +170,7 @@ body {
 .form-select:focus {
   background-color: var(--page-bg);
   border-color: var(--accent);
-  box-shadow: 0 0 0 0.2rem rgba(67, 56, 202, 0.18);
+  box-shadow: 0 0 0 0.2rem rgba(var(--accent-rgb), 0.18);
 }
 
 .progress-bar { --bs-progress-bar-bg: var(--accent); }
@@ -603,7 +608,7 @@ body {
   line-height: 1.4;
 }
 
-.done-good { background: #d9f3ee; color: #0a5f57; }
+.done-good { background: var(--accent-soft); color: var(--accent-ink); }
 
 /* The YouTube mark on a song row, drawn inline like the icons. The play
    triangle is a hole in the badge rather than a white shape, so it follows the
