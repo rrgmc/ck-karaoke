@@ -1,0 +1,1 @@
+- The queue manager's operator and configuration page has the apps' new look: clearer, larger buttons with proper icons, in light and dark, and it fits a narrow window.
