@@ -1,0 +1,27 @@
+# personal-rules: what this repository opted into. /personal-rules:check audits
+# against it.
+version: 0.15.0         # personal-rules version last applied
+stage: established      # master takes pull requests only
+language: go            # the main language; the version is in version/VERSION
+features: [ci, release, changelog]
+release-environment: '' # the signing secrets are repository secrets
+custom: [ci, release]   # this repository writes both workflows itself
+ci-check: CI passed     # the check branch protection requires
+ci-mode: tiered
+merge-queue: false
+components:
+  - name: android
+    language: android
+    path: ports/android
+    native: go
+  - name: ios
+    language: ios
+    path: ports/ios
+  - name: desktop
+    language: other
+    path: ports/desktop
+    build: ./ports/desktop/package.sh dist
+  - name: queue-desktop
+    language: other
+    path: ports/queue-desktop
+    build: ./ports/queue-desktop/package.sh dist
