@@ -81,7 +81,7 @@ The [Taskfile](../Taskfile.yml) holds the common commands; it needs
 ```bash
 task check            # gofmt check, vet (library and desktop) and tests
 task server -- -v     # the debug server
-task android:install  # build the debug APK and install it over adb
+task android:install  # build CK Karaoke's debug APK and install it over adb
 task desktop:package  # package the desktop app into dist/ like a release
 task queue-desktop:package  # package the queue manager's tray app the same way
 ```

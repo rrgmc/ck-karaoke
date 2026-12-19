@@ -112,10 +112,10 @@ tasks:
       - ./ports/android/build.sh bundle
 
   android:install:
-    desc: Build the debug APK and install it on the connected device
-    deps: [android]
+    desc: Build CK Karaoke's debug APK and install it on the connected device
     cmds:
-      - adb install -r ports/android/app/build/outputs/apk/debug/app-debug.apk
+      - ./ports/android/build.sh debug unit
+      - adb install -r ports/android/app/build/outputs/apk/unit/debug/app-unit-debug.apk
 
   # iOS (macOS only)
 
