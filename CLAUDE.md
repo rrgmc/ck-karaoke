@@ -126,6 +126,9 @@ Still to check:
   `ports/desktop`, which is its own module.
 - **`server.Run` assembles the server.** Every port goes through it; keep
   `main` packages thin.
+- **Before writing or changing Swift code**, read the
+  [Swift guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-guides/swift.md).
+  Add a lesson that other Swift apps can use there, in the same change.
 - **Close sessions cleanly.** Keep the `SIGPIPE` handling in
   `cmd/ck-karaoke-server`, keep `server.Run` waiting for the device session, and
   never return `START_STICKY` on Android.
