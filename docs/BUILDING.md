@@ -233,6 +233,7 @@ for how to sign it.
 
 The screenshots in [screenshots/](screenshots/) come from the debug server
 connected to a real unit, captured in a 390×844 phone viewport at 2× scale.
+`queue.png` shows the same page with sample songs, without a unit.
 
 ## Project page
 
