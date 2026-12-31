@@ -21,6 +21,10 @@ The app is written in Go and Swift. It communicates in two ways.
 Links to a web page, such as the privacy policy, open outside the app, in the
 browser or another app.
 
+The program also contains the network client of another app by the same publisher,
+CK Queue Remote, which is built from the same source code. CK Karaoke does not use
+it.
+
 ## 3. Algorithm used: DES
 
 | | |
@@ -29,7 +33,7 @@ browser or another app.
 | Key size | 56 effective bits (64 with parity) |
 | Key and initialization vector | Fixed, the same in every installation, written in the public source code. The user cannot see or change them in the app. |
 | Data | The machine's announcement: product family, model and the id of its song list |
-| Direction | Reading only: the app recovers the plain text. It creates and sends no encrypted message. |
+| Direction | Reading only: the app recovers the plain text. It creates and sends no encrypted message. The machine encodes its message with DES's inverse operation, so the app reads it with the encryption operation. |
 | Purpose | Compatibility with the format that the machine imposes |
 | Implementation | Package `crypto/des` of Go's standard library |
 
