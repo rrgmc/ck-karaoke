@@ -22,6 +22,8 @@ bouclage 127.0.0.1</td><td>Aucun</td></tr>
 </table>
 <p>Les liens vers une page web, par exemple la politique de confidentialité, s’ouvrent hors de l’application, dans le
 navigateur ou une autre application.</p>
+<p>Le programme contient aussi le client réseau d’une autre application du même éditeur, CK Queue Remote, issue du même
+code source. CK Karaoke ne l’utilise pas.</p>
 <h2>3. Algorithme utilisé : DES</h2>
 <table>
 <tr><th>Algorithme et mode</th><td>DES, CBC, sans remplissage</td></tr>
@@ -31,7 +33,8 @@ source public. L’utilisateur ne peut ni les voir ni les changer dans l’appli
 <tr><th>Données concernées</th><td>Le message d’annonce de l’appareil : famille de produit, modèle et identifiant de sa
 liste de chansons</td></tr>
 <tr><th>Sens</th><td>Lecture seule : l’application retrouve le texte clair. Elle ne produit et n’envoie aucun message
-chiffré.</td></tr>
+chiffré. L’appareil code son message avec l’opération inverse de DES ; l’application le lit donc avec l’opération de
+chiffrement.</td></tr>
 <tr><th>But</th><td>Compatibilité avec le format imposé par l’appareil</td></tr>
 <tr><th>Mise en œuvre</th><td>Paquet <code>crypto/des</code> de la bibliothèque standard de Go</td></tr>
 </table>
