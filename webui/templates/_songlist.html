@@ -31,6 +31,11 @@
   <p>{{t "Not reachable from here? Import a song list file copied from another installation of this app."}}</p>
   <a class="btn btn-outline-primary" href="/songlist/import">{{t "Import a song list"}}</a>
   {{end}}
+  {{if .OffersDemo}}
+  <hr>
+  <p>{{t "No karaoke machine here? Look around with a simulated one and invented songs."}}</p>
+  {{template "_demostart"}}
+  {{end}}
 {{end}}
 </div>
 {{end}}

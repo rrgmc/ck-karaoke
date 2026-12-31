@@ -113,6 +113,25 @@ Android passes `-backend queue` from `BuildConfig.BACKEND`, and the queue
 flavor adds `-sweep` and `-sweep-net`. iOS sets `CKBackend` in each target's
 Info.plist, and `Server.swift` passes it to the bridge as `CK_BACKEND`.
 
+## The demo
+
+`demo.Machine` is a third `webui.Backend`: a simulated unit with invented songs,
+for people without a unit, and for the App Store's reviewers. CK Queue Remote
+does not offer it.
+
+- **It runs beside the real pages, not instead of them.** `server.withDemo` holds
+  two `webui.Server`s and picks one for each request by the `ck_demo` cookie, so
+  one browser in the demo changes nothing for the others. The real session goes
+  on searching meanwhile.
+- **Nothing crosses over.** The demo has its own song list and favorites in
+  `demo/` beside the favorites database, written anew at the first use of each
+  run. Its song list cannot be saved, and favorites sent from the other app
+  leave the demo first.
+- **It ends with the app.** The cookie holds this run's id, because the web
+  views keep session cookies across restarts.
+- `Capabilities.Demo` tells the templates to show the demo banner and to leave
+  out the YouTube link.
+
 ## Translations
 
 The app is in English and Brazilian Portuguese. The web UI answers each request

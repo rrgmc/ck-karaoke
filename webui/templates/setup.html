@@ -41,9 +41,11 @@
   <h3 class="h6 mt-3">{{t "Song list"}}</h3>
   {{if .HasSongs}}
   <p class="text-secondary small">{{tn .Songs.Songs "%d song" "%d songs"}}</p>
+  {{if not $.Caps.Demo}}
   {{/* A plain link, not htmx: the response is a file. */}}
   <a class="btn btn-outline-primary" href="/songlist/song.db">{{template "_icon" "download"}} {{t "Save the song list"}}</a>
   <p class="text-secondary small mt-2">{{t "Another phone with this app can import the file on its Songs tab, when it cannot reach the karaoke machine to download the list itself."}}</p>
+  {{end}}
   {{else}}
   <p class="text-secondary small">{{t "There is no song list yet."}}</p>
   <a class="btn btn-outline-primary" href="/songlist/import">{{t "Import a song list"}}</a>
@@ -54,6 +56,16 @@
        backup pages are ordinary navigations. */}}
   <h3 class="h6 mt-3">{{t "Favorites"}}</h3>
   <a class="btn btn-outline-primary" href="/favorites/backup">{{template "_icon" "download"}} {{t "Save or restore all favorites"}}</a>
+
+  {{if .OffersDemo}}
+  <h3 class="h6 mt-3">{{t "Demo"}}</h3>
+  <p class="text-secondary small">{{t "A simulated karaoke machine with invented songs. It has its own favorites, and nothing you do there reaches a real machine."}}</p>
+  {{template "_demostart"}}
+  {{end}}
+
+  {{/* An ordinary outside link; every port hands it to the system's browser. */}}
+  <h3 class="h6 mt-3">{{t "Privacy"}}</h3>
+  <a href="{{privacyURL}}" target="_blank" rel="noopener">{{t "Privacy policy"}}</a>
 </section>
 {{end}}
 

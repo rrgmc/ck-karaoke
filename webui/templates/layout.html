@@ -42,6 +42,7 @@
 {{/* The folder picker renders into here, at body level so it can overlay the
      page rather than being trapped inside a scrolling list. */}}
 <div id="sheet"></div>
+{{if .Caps.Demo}}{{template "_demobanner"}}{{end}}
 <div id="banner" sse-swap="banner">
   {{template "_banner.html" (banner .Online .DeviceAddr .OfflineReason)}}
 </div>

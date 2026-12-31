@@ -18,6 +18,7 @@ favorites/             favorites folders (SQLite)
   xmlbackup/           every folder as an XML backup file
 webui/                 the web UI: handlers, templates, static assets, event stream
 i18n/                  translations: language matching and the pt-BR catalogue
+demo/                  a simulated unit with invented songs, for trying the app
 server/                assembles the whole server from a Config
 cmd/ck-karaoke-server/ debug server for the command line (also the Android binary)
 queue/                 the queue manager: fair queue, unit feeder, KaraokeMachine API, assembly

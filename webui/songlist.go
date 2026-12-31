@@ -43,6 +43,8 @@ type songListState struct {
 	// FromQueue words the page for the queue manager, which is where CK Queue
 	// Remote gets its song list, rather than for the device.
 	FromQueue bool
+	// OffersDemo shows the button that opens the demo.
+	OffersDemo bool
 }
 
 // Errors the song list pages show.
@@ -87,6 +89,7 @@ func (s *Server) songListNow() songListState {
 	st.CanImport = s.songListPath != ""
 	_, unit := s.dev.(unitBackend)
 	st.FromQueue = !unit
+	st.OffersDemo = s.offersDemo
 	return st
 }
 
@@ -244,7 +247,8 @@ func (s *Server) songListImport(w http.ResponseWriter, r *http.Request) {
 // the app can import it.
 func (s *Server) songListExport(w http.ResponseWriter, r *http.Request) {
 	db := s.cat()
-	if db == nil {
+	// The demo's list would only confuse the app that imports it.
+	if db == nil || s.caps().Demo {
 		http.NotFound(w, r)
 		return
 	}
