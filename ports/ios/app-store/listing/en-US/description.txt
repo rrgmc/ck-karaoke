@@ -1,0 +1,33 @@
+CK Karaoke turns your iPhone or iPad into a remote control for your karaoke machine. Everybody can look for a song on their own screen, without passing the remote around.
+
+WHAT YOU NEED
+A karaoke machine of the Videoke VSK family, or one sold under the CooKara or RafKara names, on the same Wi-Fi network as your device. The app has no songs of its own and does not play music: the machine does.
+
+No machine at hand? Open the demo. It simulates one, with invented songs, so you can try every screen.
+
+FIND A SONG
+• Search by title, by artist or by number.
+• Filter by language and choose the order of the list.
+• The song list is copied to your device, so you can also browse it away from the machine.
+
+FILL THE QUEUE
+• Add a song with one tap.
+• See what comes next, move songs and remove them.
+
+CONTROL THE SONG
+• Pause, skip, stop or repeat.
+• Change the key and the tempo to suit your voice.
+• Set the volume of the song, the microphone and the echo.
+• Turn the guide melody on or off.
+
+KEEP YOUR FAVORITES
+• Save songs in folders, such as one for each singer.
+• Share a folder with another phone by QR code.
+• Save a backup of all folders.
+
+PRIVATE
+No account, no ads, no tracking. Your favorites stay on your device. The camera is used only to read a favorites code, when you ask for it.
+
+In English and Brazilian Portuguese.
+
+CK Karaoke is an unofficial app. It is not made, endorsed or sponsored by the makers of Videoke VSK, CooKara or RafKara machines. These names belong to their owners.

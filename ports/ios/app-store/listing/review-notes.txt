@@ -1,0 +1,20 @@
+CK Karaoke is a remote control for a karaoke machine on the same Wi-Fi network. You do not need the machine to review it: the app has a demo.
+
+HOW TO OPEN THE DEMO
+1. Open the app. If iOS asks for access to the local network, you can allow or refuse it. The demo does not use the network.
+2. The first screen, Songs, says that there is no song list yet. Tap "Try the demo". The same button is always in Settings, the last icon in the bar at the bottom.
+3. The demo opens with 40 songs. A banner on every page says that it is a demo. "Leave the demo" ends it.
+
+WHAT YOU CAN TRY
+- Songs: search, for example "coffee", and tap + to add a song to the queue. Tap the star to save it in a favorites folder.
+- Now: pause, skip, and change the key, the tempo and the volumes.
+- Queue: move and remove songs.
+- Favorites: open a folder and tap Sync, then Send, to see its QR code.
+
+The demo simulates the machine inside the app. It plays no sound: with a real machine, the machine plays the music and the app only controls it. All titles, artists and lyrics in the demo are invented.
+
+PERMISSIONS
+- Local network: to find and control the machine.
+- Camera: only to read a favorites QR code from another phone.
+
+There are no accounts, purchases, ads or tracking. The app is unofficial, and says so in its description. It gets no songs, only the list of titles that the user's own machine offers to remotes.
