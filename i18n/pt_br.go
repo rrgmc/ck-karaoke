@@ -129,7 +129,7 @@ var portuguese = map[string]string{
 	"Demo":           "Demonstração",
 	"Try the demo":   "Experimentar a demonstração",
 	"Leave the demo": "Sair da demonstração",
-	"Demo: a simulated karaoke machine with invented songs":                                                                       "Demonstração: um aparelho de karaokê simulado, com músicas inventadas",
+	"Demo: a simulated karaoke machine with invented songs":                                                                       "Demonstração: aparelho simulado, músicas inventadas",
 	"No karaoke machine here? Look around with a simulated one and invented songs.":                                               "Sem aparelho de karaokê por aqui? Conheça o aplicativo com um aparelho simulado e músicas inventadas.",
 	"A simulated karaoke machine with invented songs. It has its own favorites, and nothing you do there reaches a real machine.": "Um aparelho de karaokê simulado, com músicas inventadas. Ele tem favoritos próprios, e nada do que você faz ali chega a um aparelho de verdade.",
 
