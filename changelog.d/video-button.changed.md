@@ -1,1 +1,0 @@
-- The button that looks a song up on YouTube shows a plain screen instead of YouTube's own mark.
