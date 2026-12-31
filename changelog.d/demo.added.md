@@ -1,0 +1,2 @@
+- **Try the demo** opens a simulated karaoke machine with invented songs, to look around without a real one. It is on the Songs tab while there is no song list, and in Settings.
+- Settings links to the privacy policy.

@@ -58,6 +58,8 @@ type Server struct {
 	// to, or is empty. incoming holds a backup sent from it.
 	peerApp  string
 	incoming incoming
+	// offersDemo shows the button that opens the demo.
+	offersDemo bool
 	// tmpl is the English template set, and byLang holds one set per language.
 	// Each set binds its own "t" function, so a template translates without the
 	// language having to be threaded through every piece of data it is given.
@@ -123,12 +125,24 @@ type Options struct {
 	// Only the unit backend uses it.
 	NameFile string
 
+	// OffersDemo shows a button that opens the demo, with a POST to
+	// DemoStartPath. The caller serves that path and DemoStopPath; see
+	// ForgetBrowse.
+	OffersDemo bool
+
 	// PeerApp names the other app on this phone, CK Karaoke or CK Queue
 	// Remote, when it is installed. The favorites pages then offer to send a
 	// folder or a backup to it through a ckpeer: link, which the phone port
 	// handles. Empty hides those links.
 	PeerApp string
 }
+
+// The paths that open and leave the demo. They belong to whoever serves the
+// real pages and the demo's side by side, not to a Server.
+const (
+	DemoStartPath = "/demo/start"
+	DemoStopPath  = "/demo/stop"
+)
 
 // AccentAmber is CK Queue Remote's accent colour. app.css defines it.
 const AccentAmber = "amber"
@@ -156,6 +170,7 @@ func New(dev Backend, songs *catalog.DB, favs *favorites.DB, logger *slog.Logger
 		appName:           opts.AppName,
 		accent:            opts.Accent,
 		peerApp:           opts.PeerApp,
+		offersDemo:        opts.OffersDemo,
 		runID:             rand.Text(),
 	}
 	if srv.appName == "" {

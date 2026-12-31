@@ -300,6 +300,18 @@ body {
 
 /* Offline banner ------------------------------------------------------- */
 
+.demo-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+  background: #fff3cd;
+  color: #664d03;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.85rem;
+}
+
 .offline-banner {
   background: #f8d7da;
   color: #842029;
@@ -622,11 +634,6 @@ body {
 }
 
 .done-good { background: var(--accent-soft); color: var(--accent-ink); }
-
-/* The YouTube mark on a song row, drawn inline like the icons. The play
-   triangle is a hole in the badge rather than a white shape, so it follows the
-   button's own colour. */
-.yt-icon { width: 1.2em; height: 0.85em; }
 
 /* Queue rows follow the song list: two lines, with the position in a gutter
    down the left of both. Kept separate from .queue-row, which the artist lists

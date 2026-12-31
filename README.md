@@ -78,6 +78,9 @@ requests, never to the unit. Its favorites are kept apart from CK Karaoke's.
 On an iPhone, iPad or Mac, allow access to the local network when the system
 asks. Without it the app cannot find the unit.
 
+No unit nearby? Tap **Try the demo** on the **Songs** tab, or later in
+**Settings**, to look around with a simulated one and invented songs.
+
 The dot at the bottom right is green while the app is connected to the unit,
 and red when it is not.
 

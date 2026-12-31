@@ -536,6 +536,18 @@ func (s *Server) setLanguage(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
+// ForgetBrowse clears the remembered search and folder. The demo has a song
+// list and folders of its own, so neither carries over into it or back.
+func ForgetBrowse(w http.ResponseWriter) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     browseCookie,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteLaxMode,
+		MaxAge:   -1,
+	})
+}
+
 // rememberBrowse stores the browse state, or clears it when there is nothing
 // worth restoring.
 func (s *Server) rememberBrowse(w http.ResponseWriter, b browseData) {
@@ -1132,6 +1144,10 @@ func actionMessage(lang i18n.Lang, action, title string) string {
 // (sending -1 twice goes from 0 to -2), while the volume controls take an *absolute* level that the device snaps
 // to a thirteen-position grid. Treating either like the other made the buttons
 // jump erratically or do nothing.
+// privacyURL is the folder that holds the privacy policy, one file per
+// language.
+const privacyURL = "https://github.com/rrgmc/ck-karaoke/blob/master/docs/"
+
 type stepperData struct {
 	Label, Action, Reset string
 	Value, Up, Down      int
@@ -1173,6 +1189,12 @@ func templateFuncs(lang i18n.Lang) template.FuncMap {
 		// string built in the template, because the query has to be
 		// percent-encoded and a template has no way to do that.
 		"ytSearch": youtubeSearch,
+		"privacyURL": func() string {
+			if lang == i18n.Portuguese {
+				return privacyURL + "PRIVACY.pt-BR.md"
+			}
+			return privacyURL + "PRIVACY.md"
+		},
 		"star": func(id int, on, oob bool) starData {
 			return starData{ID: id, On: on, OOB: oob}
 		},

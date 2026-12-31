@@ -224,6 +224,7 @@ func Run(ctx context.Context, cfg Config) error {
 		PeerApp:           cfg.PeerApp,
 		SongListPath:      cfg.SongDB,
 		NameFile:          nameFile,
+		OffersDemo:        true,
 	})
 	if err != nil {
 		if songs != nil {
@@ -234,6 +235,8 @@ func Run(ctx context.Context, cfg Config) error {
 	// The song list may arrive while serving, so it is the server's to hand
 	// back rather than this function's.
 	defer srv.Close()
+	site := newWithDemo(srv, filepath.Join(filepath.Dir(cfg.FavDB), "demo"), identity.Name, logger)
+	defer site.Close()
 	if cfg.OnDevice != nil {
 		cfg.OnDevice(dev)
 	}
@@ -256,13 +259,13 @@ func Run(ctx context.Context, cfg Config) error {
 	//
 	// It matters on Android, which stops the server every time the phone has
 	// been away from it for ten minutes.
-	return serve(ctx, cfg, logger, srv, device, devDone, client.CloseTimeout+time.Second)
+	return serve(ctx, cfg, logger, site, device, devDone, client.CloseTimeout+time.Second)
 }
 
 // serve listens, reports the address through cfg.Ready, and serves srv until
 // ctx ends. It then shuts down and waits up to closeWait for sessionDone, so
 // the backend's session is closed before the caller returns.
-func serve(ctx context.Context, cfg Config, logger *slog.Logger, srv *webui.Server, device string,
+func serve(ctx context.Context, cfg Config, logger *slog.Logger, srv pages, device string,
 	sessionDone <-chan struct{}, closeWait time.Duration) error {
 	httpSrv := &http.Server{
 		Addr:              cfg.Listen,

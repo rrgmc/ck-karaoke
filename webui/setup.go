@@ -42,6 +42,8 @@ type settingsData struct {
 	// Songs describes the song list, and HasSongs says whether there is one.
 	Songs    catalog.Info
 	HasSongs bool
+	// OffersDemo shows the button that opens the demo.
+	OffersDemo bool
 }
 
 // errNoName refuses a name that is empty once cleaned.
@@ -49,7 +51,7 @@ var errNoName = errors.New("the name is empty")
 
 // settings returns the state the Settings page shows.
 func (s *Server) settings(r *http.Request) settingsData {
-	out := settingsData{LangChoice: recallLang(r)}
+	out := settingsData{LangChoice: recallLang(r), OffersDemo: s.offersDemo}
 	if _, ok := s.dev.(unitBackend); ok {
 		out.HasDevice = true
 		out.DeviceAddr = s.dev.Addr()

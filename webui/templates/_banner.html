@@ -1,3 +1,19 @@
+{{/* Opens the demo. A plain form, not htmx: the whole page and its event
+     stream have to move over to the simulated machine. */}}
+{{define "_demostart"}}
+<form method="post" action="/demo/start">
+  <button class="btn btn-outline-primary" type="submit">{{t "Try the demo"}}</button>
+</form>
+{{end}}
+
+{{/* On every page of the demo, so nobody takes it for the real machine. */}}
+{{define "_demobanner"}}
+<form class="demo-banner" method="post" action="/demo/stop">
+  <span>{{t "Demo: a simulated karaoke machine with invented songs"}}</span>
+  <button class="btn btn-sm btn-outline-secondary" type="submit">{{t "Leave the demo"}}</button>
+</form>
+{{end}}
+
 {{define "_banner.html"}}
 {{if not .Online}}
 <div class="offline-banner">

@@ -56,14 +56,18 @@
            target="_blank" is for the desktop browser; both wrappers intercept
            before it can mean anything.
 
-           The mark is the YouTube badge rather than a plain triangle, because
-           the triangle two buttons along already means "play now" here. */}}
+           The mark is a screen rather than YouTube's own badge, which is
+           YouTube's to license, and rather than a plain triangle, because the
+           triangle two buttons along already means "play now" here.
+
+           The demo has no link: nobody recorded its songs. */}}
       <div class="song-actions">
         {{template "_star" (star .ID ($.IsFavorite .ID) false)}}
+        {{if not $.Caps.Demo}}
         <a class="btn btn-outline-secondary icon-btn"
            href="{{ytSearch .Artist .Title}}" target="_blank" rel="noopener"
-           title="{{t "Find it on YouTube"}}" aria-label="{{t "Find it on YouTube"}}"
-           ><svg class="yt-icon" viewBox="0 0 24 17" aria-hidden="true" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M3.4 0h17.2A3.4 3.4 0 0 1 24 3.4v10.2a3.4 3.4 0 0 1-3.4 3.4H3.4A3.4 3.4 0 0 1 0 13.6V3.4A3.4 3.4 0 0 1 3.4 0zm6.4 4.4v8.2l7.1-4.1z"/></svg></a>
+           title="{{t "Find it on YouTube"}}" aria-label="{{t "Find it on YouTube"}}">{{template "_icon" "video"}}</a>
+        {{end}}
       </div>
       <div class="song-actions" id="song-{{.ID}}">
         {{/* With a queue manager, + asks for the song as this phone's singer,

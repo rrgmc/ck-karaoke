@@ -59,6 +59,9 @@ type Capabilities struct {
 	NoMixer bool
 	// NoCutAhead: no "play next" or "play now".
 	NoCutAhead bool
+	// Demo: the machine is simulated and its songs are invented. The pages say
+	// so, and leave out what makes sense only for real songs.
+	Demo bool
 }
 
 // Singer is this phone's singer at a queue manager, for the My songs page.
