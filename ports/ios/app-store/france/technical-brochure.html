@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="fr">
+<head><meta charset="utf-8"><title>CK Karaoke : brochure technique</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<h1>CK Karaoke : brochure technique</h1>
+<p class="sub">Application pour iPhone et iPad, à partir de la version 1.11.0</p>
+<h2>1. Résumé</h2>
+<ul>
+<li>L’application utilise un seul algorithme de chiffrement : DES, pour lire le message par lequel un appareil de
+karaoké s’annonce sur le réseau local.</li>
+<li>Elle contient aussi la bibliothèque TLS standard du langage Go. Elle ne s’en sert pas.</li>
+<li>Elle ne chiffre aucune donnée de l’utilisateur et ne propose aucune fonction de chiffrement.</li>
+</ul>
+<h2>2. Fonctionnement et communications</h2>
+<p>L’application est un logiciel écrit en Go et en Swift. Elle communique de deux façons.</p>
+<table>
+<tr><th>Communication</th><th>Protocole</th><th>Chiffrement</th></tr>
+<tr><td>Avec l’appareil de karaoké, sur le réseau local</td><td>RakNet sur UDP : recherche de l’appareil, commandes,
+copie de la liste des chansons</td><td>Aucun, sauf le message d’annonce de l’appareil (section 3)</td></tr>
+<tr><td>Entre l’écran et le serveur interne de l’application, dans le même téléphone</td><td>HTTP sur l’adresse de
+bouclage 127.0.0.1</td><td>Aucun</td></tr>
+</table>
+<p>Les liens vers une page web, par exemple la politique de confidentialité, s’ouvrent hors de l’application, dans le
+navigateur ou une autre application.</p>
+<h2>3. Algorithme utilisé : DES</h2>
+<table>
+<tr><th>Algorithme et mode</th><td>DES, CBC, sans remplissage</td></tr>
+<tr><th>Taille de la clé</th><td>56 bits utiles (64 bits avec la parité)</td></tr>
+<tr><th>Clé et vecteur d’initialisation</th><td>Fixes, identiques pour toutes les installations, inscrits dans le code
+source public. L’utilisateur ne peut ni les voir ni les changer dans l’application.</td></tr>
+<tr><th>Données concernées</th><td>Le message d’annonce de l’appareil : famille de produit, modèle et identifiant de sa
+liste de chansons</td></tr>
+<tr><th>Sens</th><td>Lecture seule : l’application retrouve le texte clair. Elle ne produit et n’envoie aucun message
+chiffré.</td></tr>
+<tr><th>But</th><td>Compatibilité avec le format imposé par l’appareil</td></tr>
+<tr><th>Mise en œuvre</th><td>Paquet <code>crypto/des</code> de la bibliothèque standard de Go</td></tr>
+</table>
+<h2>4. Algorithmes présents mais non utilisés</h2>
+<p>Le paquet <code>net/http</code> de Go, qui sert les écrans de l’application, inclut toujours la bibliothèque TLS
+<code>crypto/tls</code> (TLS 1.2 et 1.3, et versions antérieures). L’application n’ouvre aucune connexion TLS et
+n’en accepte aucune. Une bibliothèque DNS incluse contient en outre des fonctions de signature, non utilisées non plus.</p>
+<table>
+<tr><th>Fonction</th><th>Algorithmes présents</th><th>Tailles</th></tr>
+<tr><td>Chiffrement symétrique</td><td>AES (GCM, CBC), ChaCha20-Poly1305, 3DES (CBC), RC4</td><td>AES : 128 et 256 bits ;
+ChaCha20 : 256 bits ; 3DES : 168 bits ; RC4 : 128 bits</td></tr>
+<tr><td>Échange de clés</td><td>ECDH (X25519, P-256, P-384, P-521), ML-KEM, RSA</td><td>ECDH : 256 à 521 bits ;
+ML-KEM : 768 et 1024</td></tr>
+<tr><td>Signature</td><td>RSA, ECDSA, Ed25519, ML-DSA</td><td>ECDSA : 256 à 521 bits ; RSA : selon la clé</td></tr>
+<tr><td>Hachage et intégrité</td><td>MD5, SHA-1, SHA-2, SHA-3, HMAC, HKDF</td><td>128 à 512 bits</td></tr>
+</table>
+<h2>5. Autres fonctions</h2>
+<ul>
+<li>SHA-256 sert à reconnaître la version des fichiers internes de l’interface. Aucune clé n’est utilisée.</li>
+<li>Les nombres aléatoires viennent du système iOS. Ils servent d’identifiants, pas de clés de chiffrement.</li>
+</ul>
+<h2>6. Accès de l’utilisateur</h2>
+<p>L’application ne donne accès à aucun réglage de chiffrement, à aucune clé et à aucune fonction pour chiffrer ou
+déchiffrer un fichier, un message ou une communication. L’utilisateur l’installe seul depuis l’App Store.</p>
+<h2>7. Code source</h2>
+<p>Le code source est public : https://github.com/rrgmc/ck-karaoke. L’usage de DES se trouve dans
+<code>protocol/discovery.go</code>, et le format du message est décrit dans <code>docs/PROTOCOL.md</code>.</p>
+<p>Éditeur : Rangel Reale</p>
+</body>
+</html>

@@ -1,0 +1,15 @@
+@page { size: A4; margin: 18mm 18mm 20mm; }
+body { font: 10.5pt/1.5 "Helvetica Neue", Arial, sans-serif; color: #1c1c28; margin: 0; }
+h1 { font-size: 22pt; line-height: 1.2; margin: 0 0 2mm; color: #0f766e; }
+h2 { font-size: 13pt; margin: 5mm 0 1.5mm; color: #0f766e; break-after: avoid; }
+p, ul, table { margin: 0 0 3mm; }
+ul { padding-left: 6mm; }
+.sub { font-size: 12pt; color: #55556a; margin-bottom: 6mm; }
+.shots { display: flex; gap: 6mm; justify-content: center; margin: 4mm 0; break-inside: avoid; }
+figure { margin: 0; text-align: center; font-size: 9pt; color: #55556a; }
+figure img { height: 66mm; border: 1px solid #d5d5e0; border-radius: 4mm; display: block; margin-bottom: 2mm; }
+table { border-collapse: collapse; width: 100%; font-size: 9.5pt; }
+tr { break-inside: avoid; }
+th, td { border: 1px solid #c9c9d6; padding: 1.1mm 2.2mm; text-align: left; vertical-align: top; }
+th { background: #e6f4f1; }
+code { font-family: Menlo, monospace; font-size: 9pt; }

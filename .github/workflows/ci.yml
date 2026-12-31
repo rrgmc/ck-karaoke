@@ -52,7 +52,7 @@ jobs:
       # Files no job here reads. The Pages workflow builds site/.
       ignore: >-
         site/ .github/workflows/pages.yml .github/release-notes.sh
-        Taskfile.yml assets/ ports/android/play/
+        Taskfile.yml assets/ ports/android/play/ ports/ios/app-store/
       # The ports: a change inside one builds that port and not the library.
       components: |
         android: ports/android
