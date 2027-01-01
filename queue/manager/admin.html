@@ -134,8 +134,8 @@ dialog .row { justify-content: flex-end; }
 
 <div id="update" class="notice update hidden">
   <span id="update-text"></span>
-  <a id="update-download" target="_blank" rel="noopener">Download</a>
-  <a id="update-page" target="_blank" rel="noopener">What's new</a>
+  <a id="update-download" target="_blank" rel="noopener" onclick="openUpdate(event, 'download')">Download</a>
+  <a id="update-page" target="_blank" rel="noopener" onclick="openUpdate(event, 'page')">What's new</a>
   <button class="small" onclick="updateAction('later')">Later</button>
   <button class="small" onclick="updateAction('skip')">Skip this version</button>
 </div>
@@ -463,7 +463,9 @@ async function loadSettings() {
   for (const r of f.foreign) r.checked = r.value === s.foreign;
 }
 
+let updateOpens = false;
 function renderUpdate(u) {
+  updateOpens = u.opens;
   $("update").classList.toggle("hidden", !u.newer);
   $("update-text").textContent = "CK Queue Manager " + u.newer + " is out. This is version " + u.version + ".";
   $("update-download").classList.toggle("hidden", !u.download);
@@ -474,6 +476,13 @@ function renderUpdate(u) {
 }
 async function pollUpdate() {
   try { renderUpdate(await (await fetch("/admin/update")).json()); } catch (_) { /* pollStatus reports it */ }
+}
+// The tray app's window has no second window to follow a link into, so the
+// server opens it in the system's browser.
+function openUpdate(event, action) {
+  if (!updateOpens) return;
+  event.preventDefault();
+  updateAction(action);
 }
 async function updateAction(action) {
   const r = await fetch("/admin/update/" + action, { method: "POST" });

@@ -36,5 +36,7 @@ func youtubeSearch(artist, title string) string {
 	if a := strings.TrimSpace(artist); a != "" {
 		q = a + " - " + q
 	}
-	return "https://www.youtube.com/results?search_query=" + url.QueryEscape(q)
+	return youtubeResults + url.QueryEscape(q)
 }
+
+const youtubeResults = "https://www.youtube.com/results?search_query="

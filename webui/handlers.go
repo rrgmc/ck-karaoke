@@ -43,6 +43,9 @@ type pageData struct {
 	PeerApp string
 	// Update is the newer version to tell about, if any.
 	Update updateNotice
+	// OpensOutside loads the script that sends outside links to the server; see
+	// Options.OpenURL.
+	OpensOutside bool
 	// HasSetup marks a backend with a Setup of its own, the queue manager's.
 	// The Settings tab is there either way.
 	HasSetup bool

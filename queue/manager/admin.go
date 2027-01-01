@@ -66,7 +66,7 @@ func (m *Manager) adminHandler() http.Handler {
 		writeJSON(w, http.StatusOK, map[string]any{"units": units})
 	})
 	mux.HandleFunc("GET /admin/update", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, http.StatusOK, updateStatus(m.cfg.Updates))
+		writeJSON(w, http.StatusOK, m.updateStatus())
 	})
 	mux.HandleFunc("POST /admin/update/{action}", m.updateAction)
 	return mux
@@ -83,13 +83,17 @@ type updateDTO struct {
 	Newer    string `json:"newer"`
 	Download string `json:"download"`
 	Page     string `json:"page"`
+	// Opens tells the page to send its links here, as the actions "download"
+	// and "page", instead of following them; see Config.OpenURL.
+	Opens bool `json:"opens"`
 }
 
-func updateStatus(c *updates.Checker) updateDTO {
+func (m *Manager) updateStatus() updateDTO {
+	c := m.cfg.Updates
 	if c == nil {
 		return updateDTO{}
 	}
-	d := updateDTO{Checks: true, Enabled: c.Enabled(), Version: c.Version()}
+	d := updateDTO{Checks: true, Enabled: c.Enabled(), Version: c.Version(), Opens: m.cfg.OpenURL != nil}
 	if u := c.Available(); u != nil {
 		d.Newer, d.Page = u.Version, u.URL
 		if u.Asset != nil {
@@ -122,11 +126,22 @@ func (m *Manager) updateAction(w http.ResponseWriter, r *http.Request) {
 		c.Later()
 	case "skip":
 		c.Skip()
+	case "download", "page":
+		u := c.Available()
+		if m.cfg.OpenURL == nil || u == nil {
+			http.NotFound(w, r)
+			return
+		}
+		if r.PathValue("action") == "page" {
+			m.cfg.OpenURL(u.URL)
+		} else {
+			m.cfg.OpenURL(updates.Link(u))
+		}
 	default:
 		http.NotFound(w, r)
 		return
 	}
-	writeJSON(w, http.StatusOK, updateStatus(c))
+	writeJSON(w, http.StatusOK, m.updateStatus())
 }
 
 // apiHandler serves the API on the LAN, and a short page at its root for a

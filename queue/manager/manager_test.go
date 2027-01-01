@@ -112,6 +112,13 @@ func TestUpdateActions(t *testing.T) {
 	assert.Equal(t, http.StatusOK, code)
 	assert.Equal(t, updateDTO{Checks: true, Enabled: true, Version: "1.0.0", Newer: "9.0.0",
 		Page: "https://example.com/release"}, d)
+	code, _ = act(m, "download")
+	assert.Equal(t, http.StatusNotFound, code, "the page follows its links itself")
+	var opened []string
+	m.cfg.OpenURL = func(url string) { opened = append(opened, url) }
+	_, d = act(m, "download")
+	assert.True(t, d.Opens)
+	assert.Equal(t, []string{"https://example.com/release"}, opened)
 	_, d = act(m, "skip")
 	assert.Empty(t, d.Newer)
 	_, d = act(m, "off")

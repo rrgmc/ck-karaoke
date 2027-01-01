@@ -83,6 +83,7 @@ func runQueue(ctx context.Context, cfg Config, logger *slog.Logger) error {
 	srv, err := webui.New(backend, songs, favs, logger, webui.Options{
 		AllowFolderDelete: cfg.AllowFolderDelete,
 		SaveFile:          cfg.SaveFile,
+		OpenURL:           cfg.OpenURL,
 		AppName:           "CK Queue Remote",
 		Accent:            webui.AccentAmber,
 		PeerApp:           cfg.PeerApp,

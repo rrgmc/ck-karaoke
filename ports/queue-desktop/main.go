@@ -196,7 +196,7 @@ func (s *service) start() {
 	go func() {
 		defer close(done)
 		err := manager.Run(ctx, manager.Config{
-			DataDir: s.dir, Listen: s.listen, Logger: s.log, Updates: s.updates,
+			DataDir: s.dir, Listen: s.listen, Logger: s.log, Updates: s.updates, OpenURL: s.openBrowser,
 			Ready: func(api, admin net.Addr) {
 				s.mu.Lock()
 				s.admin = admin.String()
@@ -249,8 +249,8 @@ func (s *service) openPage() {
 	s.openWindow(url)
 }
 
-// openBrowser opens url in the default browser, for when the window cannot
-// run.
+// openBrowser opens url in the default browser: an outside link, or the page
+// when the window cannot run.
 func (s *service) openBrowser(url string) {
 	var cmd *exec.Cmd
 	switch runtime.GOOS {

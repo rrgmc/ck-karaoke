@@ -53,6 +53,7 @@ type Server struct {
 	// action in the UI and is off unless the operator asked for it.
 	allowFolderDelete bool
 	saveFile          func(name string, data []byte) (string, error)
+	openURL           func(url string)
 	appName           string
 	accent            string
 	// peerApp names the other app on this phone that favorites can be sent
@@ -105,6 +106,12 @@ type Options struct {
 	// desktop port's. The phone ports handle the download header natively and
 	// leave this nil.
 	SaveFile func(name string, data []byte) (string, error)
+
+	// OpenURL, if set, opens a link that leaves the app in the system's
+	// browser. For hosts whose web view cannot open target="_blank" links, such
+	// as the desktop port's. The phone ports catch those links themselves and
+	// leave this nil.
+	OpenURL func(url string)
 
 	// AppName names the build in the window title and the web app manifest.
 	// Empty means "CK Karaoke".
@@ -174,6 +181,7 @@ func New(dev Backend, songs *catalog.DB, favs *favorites.DB, logger *slog.Logger
 		hub: newHub(), stopping: make(chan struct{}),
 		allowFolderDelete: opts.AllowFolderDelete,
 		saveFile:          opts.SaveFile,
+		openURL:           opts.OpenURL,
 		appName:           opts.AppName,
 		accent:            opts.Accent,
 		peerApp:           opts.PeerApp,
@@ -419,6 +427,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /updates/later", s.hideUpdate)
 	mux.HandleFunc("POST /updates/skip", s.skipUpdate)
 
+	mux.HandleFunc("POST /open", s.openOutside)
 	mux.HandleFunc("POST /language", s.setLanguage)
 	mux.HandleFunc("POST /control/{action}", s.control)
 	mux.HandleFunc("POST /song/{id}/{action}", s.songAction)
@@ -494,6 +503,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, name string, data 
 	data.Accent = s.accent
 	data.PeerApp = s.peerApp
 	data.Update = s.updateNotice()
+	data.OpensOutside = s.openURL != nil
 	_, data.HasSetup = s.setup()
 	data.Caps = s.caps()
 	_, data.HasHost = s.host()
