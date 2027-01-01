@@ -1,1 +1,0 @@
-- On the desktop for macOS, the YouTube links of the songs open in the browser. They did nothing before.

@@ -1,1 +1,0 @@
-- The apps tell you when a newer version is out. CK Karaoke, CK Queue Remote and CK Queue Manager look on GitHub once a day, and a notice offers to download the new version, to hide it until later or to skip it. The settings have **Check now** and a switch for the daily check. Copies from Google Play and the iPhone and iPad app do not check.
