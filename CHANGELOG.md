@@ -7,6 +7,16 @@ All notable changes to this project are documented here. The format follows
 For version 1.10.0 and earlier, see the
 [releases page](https://github.com/rrgmc/ck-karaoke/releases).
 
+## [1.13.0] - 2027-01-01
+
+### Added
+
+- The apps tell you when a newer version is out. CK Karaoke, CK Queue Remote and CK Queue Manager look on GitHub once a day, and a notice offers to download the new version, to hide it until later or to skip it. The settings have **Check now** and a switch for the daily check. Copies from Google Play and the iPhone and iPad app do not check.
+
+### Fixed
+
+- On the desktop for macOS, the YouTube links of the songs open in the browser. They did nothing before.
+
 ## [1.12.0] - 2026-12-31
 
 ### Added
