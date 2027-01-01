@@ -87,6 +87,9 @@ td .row { flex-wrap: nowrap; }
 .bar > div { height: 100%; background: var(--accent); width: 0; }
 .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; border-left: 4px solid var(--warn); border-radius: 12px; padding: 10px 14px; background: var(--warn-soft); margin-bottom: 14px; }
 .notice > span { flex: 1 1 300px; }
+.update { max-width: 1068px; margin: 16px 16px 0; border-color: var(--accent); background: var(--accent-soft); }
+.update a { color: var(--accent-ink); font-weight: 600; }
+@media (min-width: 1100px) { .update { margin-inline: auto; } }
 label.field { display: grid; gap: 4px; margin-bottom: 10px; }
 label.field span { font-size: 13px; color: var(--muted); }
 .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--bg); padding: 10px 16px; border-radius: 12px; display: none; max-width: calc(100% - 32px); }
@@ -128,6 +131,14 @@ dialog .row { justify-content: flex-end; }
     <button id="tab-cfg" onclick="showTab('cfg')">Configuration</button>
   </nav>
 </header>
+
+<div id="update" class="notice update hidden">
+  <span id="update-text"></span>
+  <a id="update-download" target="_blank" rel="noopener">Download</a>
+  <a id="update-page" target="_blank" rel="noopener">What's new</a>
+  <button class="small" onclick="updateAction('later')">Later</button>
+  <button class="small" onclick="updateAction('skip')">Skip this version</button>
+</div>
 
 <main id="op">
   <section>
@@ -194,6 +205,10 @@ dialog .row { justify-content: flex-end; }
   <section>
     <h2>Status</h2>
     <table><tbody id="status"></tbody></table>
+    <div id="update-settings" class="row hidden" style="margin-top:12px">
+      <label class="row" style="margin:0"><input type="checkbox" id="update-enabled" onchange="updateAction(this.checked ? 'on' : 'off')"> Look for a new version once a day</label>
+      <button type="button" class="small" onclick="updateAction('check')">Check now</button>
+    </div>
   </section>
   <form id="settings" onsubmit="saveSettings(event)">
     <div class="grid2">
@@ -448,6 +463,26 @@ async function loadSettings() {
   for (const r of f.foreign) r.checked = r.value === s.foreign;
 }
 
+function renderUpdate(u) {
+  $("update").classList.toggle("hidden", !u.newer);
+  $("update-text").textContent = "CK Queue Manager " + u.newer + " is out. This is version " + u.version + ".";
+  $("update-download").classList.toggle("hidden", !u.download);
+  if (u.download) $("update-download").href = u.download;
+  if (u.page) $("update-page").href = u.page;
+  $("update-settings").classList.toggle("hidden", !u.checks);
+  $("update-enabled").checked = u.enabled;
+}
+async function pollUpdate() {
+  try { renderUpdate(await (await fetch("/admin/update")).json()); } catch (_) { /* pollStatus reports it */ }
+}
+async function updateAction(action) {
+  const r = await fetch("/admin/update/" + action, { method: "POST" });
+  const data = await r.json().catch(() => null);
+  if (!r.ok) { toast(data && data.error ? data.error : r.status + " " + r.statusText); return; }
+  renderUpdate(data);
+  if (action === "check" && !data.newer) toast("This is the latest version.");
+}
+
 async function saveSettings(ev) {
   ev.preventDefault();
   const f = $("settings");
@@ -477,6 +512,8 @@ function useUnit(model, db) { const f = $("settings"); f.model.value = model; f.
 connect();
 pollStatus();
 setInterval(pollStatus, 3000);
+pollUpdate();
+setInterval(pollUpdate, 30000);
 </script>
 </body>
 </html>

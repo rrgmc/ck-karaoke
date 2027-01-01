@@ -23,6 +23,7 @@ import (
 	"github.com/rrgmc/ck-karaoke/client"
 	"github.com/rrgmc/ck-karaoke/favorites"
 	"github.com/rrgmc/ck-karaoke/protocol"
+	"github.com/rrgmc/ck-karaoke/updates"
 	"github.com/rrgmc/ck-karaoke/version"
 	"github.com/rrgmc/ck-karaoke/webui"
 )
@@ -132,6 +133,15 @@ type Config struct {
 	// running and re-established when it comes back.
 	OnDevice func(*webui.Device)
 
+	// UpdateCheck looks for a newer version of the app on GitHub once a day,
+	// and the pages tell about it. It does nothing in a build for an app store,
+	// which leaves the check out; see updates.Included.
+	UpdateCheck bool
+	// DNS lists the DNS servers, as IP addresses, for the update check. Empty
+	// means the system's. Android passes its network's, because Go cannot find
+	// them there.
+	DNS []string
+
 	// Local is the time zone to run in. Nil leaves time.Local alone, which is
 	// right on a desktop and wrong on both phones — see LocalZone, which is how
 	// a caller builds this.
@@ -225,6 +235,7 @@ func Run(ctx context.Context, cfg Config) error {
 		SongListPath:      cfg.SongDB,
 		NameFile:          nameFile,
 		OffersDemo:        true,
+		Updates:           startUpdates(ctx, cfg, updates.Karaoke, logger),
 	})
 	if err != nil {
 		if songs != nil {
@@ -308,6 +319,22 @@ func serve(ctx context.Context, cfg Config, logger *slog.Logger, srv pages, devi
 		}
 		return err
 	}
+}
+
+// startUpdates starts the update check, or returns nil when it is off or this
+// build has none.
+func startUpdates(ctx context.Context, cfg Config, app updates.App, logger *slog.Logger) *updates.Checker {
+	if !cfg.UpdateCheck || !updates.Included {
+		return nil
+	}
+	c := updates.New(updates.Options{
+		App:    app,
+		File:   filepath.Join(filepath.Dir(cfg.FavDB), "updates.json"),
+		Logger: logger,
+		DNS:    cfg.DNS,
+	})
+	go c.Run(ctx)
+	return c
 }
 
 // startAddr is the address the device session starts on: the one the caller

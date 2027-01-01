@@ -19,6 +19,7 @@ import (
 	"github.com/rrgmc/ck-karaoke/client"
 	"github.com/rrgmc/ck-karaoke/favorites"
 	"github.com/rrgmc/ck-karaoke/i18n"
+	"github.com/rrgmc/ck-karaoke/updates"
 )
 
 //go:embed templates/*.html
@@ -60,6 +61,8 @@ type Server struct {
 	incoming incoming
 	// offersDemo shows the button that opens the demo.
 	offersDemo bool
+	// updates checks for newer versions, or is nil when this copy does not.
+	updates *updates.Checker
 	// tmpl is the English template set, and byLang holds one set per language.
 	// Each set binds its own "t" function, so a template translates without the
 	// language having to be threaded through every piece of data it is given.
@@ -130,6 +133,10 @@ type Options struct {
 	// ForgetBrowse.
 	OffersDemo bool
 
+	// Updates checks for newer versions of the app. The pages show what it
+	// finds, and Settings its switch. Nil leaves both out. The caller runs it.
+	Updates *updates.Checker
+
 	// PeerApp names the other app on this phone, CK Karaoke or CK Queue
 	// Remote, when it is installed. The favorites pages then offer to send a
 	// folder or a backup to it through a ckpeer: link, which the phone port
@@ -171,6 +178,7 @@ func New(dev Backend, songs *catalog.DB, favs *favorites.DB, logger *slog.Logger
 		accent:            opts.Accent,
 		peerApp:           opts.PeerApp,
 		offersDemo:        opts.OffersDemo,
+		updates:           opts.Updates,
 		runID:             rand.Text(),
 	}
 	if srv.appName == "" {
@@ -187,6 +195,9 @@ func New(dev Backend, songs *catalog.DB, favs *favorites.DB, logger *slog.Logger
 		dev.OnStatus(srv.PublishStatus)
 		dev.OnQueue(srv.PublishQueue)
 		srv.watchConnection(dev)
+	}
+	if srv.updates != nil {
+		srv.updates.OnChange(srv.publishUpdate)
 	}
 	return srv, nil
 }
@@ -403,6 +414,11 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("POST /setup/forget", s.forgetCode)
 	mux.HandleFunc("POST /setup/name", s.setSessionName)
 
+	mux.HandleFunc("POST /updates/check", s.checkForUpdate)
+	mux.HandleFunc("POST /updates/enabled", s.enableUpdates)
+	mux.HandleFunc("POST /updates/later", s.hideUpdate)
+	mux.HandleFunc("POST /updates/skip", s.skipUpdate)
+
 	mux.HandleFunc("POST /language", s.setLanguage)
 	mux.HandleFunc("POST /control/{action}", s.control)
 	mux.HandleFunc("POST /song/{id}/{action}", s.songAction)
@@ -477,6 +493,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, name string, data 
 	data.AppName = s.appName
 	data.Accent = s.accent
 	data.PeerApp = s.peerApp
+	data.Update = s.updateNotice()
 	_, data.HasSetup = s.setup()
 	data.Caps = s.caps()
 	_, data.HasHost = s.host()

@@ -29,6 +29,9 @@ const (
 	// eventSongList carries the Songs tab's panel while there is no song list:
 	// the download's progress, and the moment the list is ready.
 	eventSongList = "songlist"
+	// eventUpdate carries the notice about a newer version of the app, at the
+	// top of every page.
+	eventUpdate = "update"
 )
 
 // update is one thing to send to the browsers.
@@ -108,7 +111,7 @@ func (h *hub) subscribe(lang i18n.Lang) (<-chan update, func()) {
 	id := h.next
 	h.next++
 	ch := make(chan update, 8)
-	for _, event := range []string{eventPlayer, eventQueue, eventQueueCount, eventBanner, eventConn, eventSongList} {
+	for _, event := range []string{eventPlayer, eventQueue, eventQueueCount, eventBanner, eventConn, eventSongList, eventUpdate} {
 		if render := h.latest[event]; render != nil {
 			if html := render(lang); html != "" {
 				ch <- update{event, html}

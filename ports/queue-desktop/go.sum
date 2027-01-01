@@ -4,6 +4,8 @@ git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 h1:N3IGoHHp9pb6mj1cbXbuaSXV/UMKwmbKLf
 git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3/go.mod h1:QtOLZGz8olr4qH2vWK0QH0w0O4T9fEIjMuWpKUsH7nc=
 github.com/RangelReale/go-raknet v0.0.0-20260813174103-4ace5ce8d361 h1:DtAkQs4DIg99GF496vsWYlNmooj7Qu31O4AoY3BZHMk=
 github.com/RangelReale/go-raknet v0.0.0-20260813174103-4ace5ce8d361/go.mod h1:/yysjwfCXm2+2OY8mBazLzcxJ3irnylKCyG3FLgUPVU=
+github.com/RangelReale/personal-ai-shared/go/updatecheck v0.7.0 h1:dlWujzKhwYXf2rGahdL4QbifVUEb9yA/NfI9UMw2tY4=
+github.com/RangelReale/personal-ai-shared/go/updatecheck v0.7.0/go.mod h1:M3uO01oSp3yvjn804wtMqY7Xbzn8wTFNnKeJUl2hcz4=
 github.com/bep/debounce v1.2.1 h1:v67fRdBA9UQu2NhLFXrSg0Brw7CexQekrBwDMM8bzeY=
 github.com/bep/debounce v1.2.1/go.mod h1:H8yggRPQKLUhUoqrJC1bO2xNya7vanpDl7xR3ISbCJ0=
 github.com/cenkalti/backoff v2.2.1+incompatible h1:tNowT99t7UNflLxfYYSlKYsBpXdEet03Pg2g16Swow4=

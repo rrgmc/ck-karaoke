@@ -10,7 +10,7 @@ ou RafKara.
 ## O que o aplicativo coleta
 
 Nada. O aplicativo não tem contas, anúncios nem estatísticas de uso, e não envia
-dados ao desenvolvedor nem a nenhuma outra empresa.
+dados sobre você ao desenvolvedor nem a nenhuma outra empresa.
 
 ## O que fica no seu aparelho
 
@@ -25,10 +25,18 @@ Desinstalar o aplicativo apaga tudo isso.
 
 ## Uso da rede
 
-O aplicativo se comunica só com o karaokê na sua rede local. Ele encontra o
+Fora a procura por novas versões, descrita abaixo, o aplicativo se comunica só
+com o karaokê na sua rede local. Ele encontra o
 karaokê por um aviso enviado a essa rede e depois manda a ele os comandos que
 você escolhe. O aplicativo roda um pequeno servidor web dentro de si para mostrar
 as telas. Esse servidor só aceita conexões do próprio aparelho, nunca da rede.
+
+Uma vez por dia o aplicativo pergunta ao GitHub se há uma versão mais nova. O
+pedido leva o nome e a versão do aplicativo, e nada sobre você. Como qualquer
+site, o GitHub vê o seu endereço IP, e vale a
+[política de privacidade do GitHub](https://docs.github.com/pt/site-policy/privacy-policies/github-general-privacy-statement).
+Você pode desligar essa procura em **Ajustes**. As cópias do Google Play e o
+aplicativo para iPhone e iPad nunca fazem esse pedido.
 
 Quando você toca em um link do YouTube, o aplicativo abre o YouTube no navegador
 ou no aplicativo do YouTube. A partir daí vale a política de privacidade do

@@ -12,6 +12,7 @@ import (
 
 	"github.com/rrgmc/ck-karaoke/client"
 	"github.com/rrgmc/ck-karaoke/queue/kmapi"
+	"github.com/rrgmc/ck-karaoke/updates"
 	"github.com/rrgmc/ck-karaoke/version"
 )
 
@@ -64,7 +65,68 @@ func (m *Manager) adminHandler() http.Handler {
 		}
 		writeJSON(w, http.StatusOK, map[string]any{"units": units})
 	})
+	mux.HandleFunc("GET /admin/update", func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusOK, updateStatus(m.cfg.Updates))
+	})
+	mux.HandleFunc("POST /admin/update/{action}", m.updateAction)
 	return mux
+}
+
+// updateDTO is what the page shows about newer versions.
+type updateDTO struct {
+	// Checks is false in a copy that does not check. The rest is then empty.
+	Checks  bool   `json:"checks"`
+	Enabled bool   `json:"enabled"`
+	Version string `json:"version"`
+	// Newer is the version that is out, or empty. Download is its file for
+	// this system, or empty when it has none, and Page its release page.
+	Newer    string `json:"newer"`
+	Download string `json:"download"`
+	Page     string `json:"page"`
+}
+
+func updateStatus(c *updates.Checker) updateDTO {
+	if c == nil {
+		return updateDTO{}
+	}
+	d := updateDTO{Checks: true, Enabled: c.Enabled(), Version: c.Version()}
+	if u := c.Available(); u != nil {
+		d.Newer, d.Page = u.Version, u.URL
+		if u.Asset != nil {
+			d.Download = u.Asset.URL
+		}
+	}
+	return d
+}
+
+// updateAction runs one of the page's actions on the update check, and answers
+// with the new state.
+func (m *Manager) updateAction(w http.ResponseWriter, r *http.Request) {
+	c := m.cfg.Updates
+	if c == nil {
+		http.NotFound(w, r)
+		return
+	}
+	switch r.PathValue("action") {
+	case "check":
+		if _, err := c.CheckNow(r.Context()); err != nil {
+			writeJSON(w, http.StatusBadGateway, map[string]string{
+				"error": "The check did not work. It needs an internet connection."})
+			return
+		}
+	case "on":
+		c.SetEnabled(true)
+	case "off":
+		c.SetEnabled(false)
+	case "later":
+		c.Later()
+	case "skip":
+		c.Skip()
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	writeJSON(w, http.StatusOK, updateStatus(c))
 }
 
 // apiHandler serves the API on the LAN, and a short page at its root for a

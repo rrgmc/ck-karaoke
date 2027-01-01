@@ -14,6 +14,7 @@ import (
 	"github.com/rrgmc/ck-karaoke/favorites"
 	"github.com/rrgmc/ck-karaoke/queue/kmclient"
 	"github.com/rrgmc/ck-karaoke/queue/remote"
+	"github.com/rrgmc/ck-karaoke/updates"
 	"github.com/rrgmc/ck-karaoke/webui"
 )
 
@@ -86,6 +87,7 @@ func runQueue(ctx context.Context, cfg Config, logger *slog.Logger) error {
 		Accent:            webui.AccentAmber,
 		PeerApp:           cfg.PeerApp,
 		SongListPath:      cfg.SongDB,
+		Updates:           startUpdates(ctx, cfg, updates.QueueRemote, logger),
 		FetchSongList: func(ctx context.Context, path string, _ func(have, total int)) error {
 			_, err := remote.SyncCatalogueTo(ctx, c, path, path)
 			return err

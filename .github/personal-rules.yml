@@ -3,7 +3,7 @@
 version: 0.15.0         # personal-rules version last applied
 stage: established      # master takes pull requests only
 language: go            # the main language; the version is in version/VERSION
-features: [ci, release, changelog]
+features: [ci, release, changelog, update-check]
 release-environment: '' # the signing secrets are repository secrets
 custom: [ci, release]   # this repository writes both workflows itself
 ci-check: CI passed     # the check branch protection requires

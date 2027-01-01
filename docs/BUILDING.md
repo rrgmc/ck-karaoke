@@ -21,6 +21,7 @@ i18n/                  translations: language matching and the pt-BR catalogue
 demo/                  a simulated unit with invented songs, for trying the app
 server/                assembles the whole server from a Config
 cmd/ck-karaoke-server/ debug server for the command line (also the Android binary)
+updates/               the check for newer versions of the apps
 queue/                 the queue manager: fair queue, unit feeder, KaraokeMachine API, assembly
 cmd/ck-queue-manager/  the queue manager for the command line
 ports/android/         Android app (Kotlin)
@@ -159,7 +160,10 @@ the Android APK and App Bundle of both apps, the Windows installer and the macOS
 disk image of both apps, the Linux `.deb` package of CK Karaoke, an unsigned iOS
 IPA of both apps, the queue manager's tray app for Windows (installer),
 macOS (disk image, signed and notarized like the app) and Linux (`.deb`), and
-a `SHA256SUMS.txt`. The release notes start with one download table per
+a `SHA256SUMS.txt`. It also attaches one manifest per application, made by
+[.github/update-manifests.sh](../.github/update-manifests.sh), which tells the
+installed apps about the version; see
+[Newer versions](ARCHITECTURE.md#newer-versions). The release notes start with one download table per
 application, made by [.github/release-notes.sh](../.github/release-notes.sh);
 a build that stops producing a file the tables name fails the release. The
 version's section of `CHANGELOG.md` follows, or the notes GitHub generates when

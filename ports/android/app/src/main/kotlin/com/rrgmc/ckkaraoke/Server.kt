@@ -81,6 +81,13 @@ object Server {
         if (peerInstalled(context)) {
             args += listOf("-peer-app", BuildConfig.PEER_NAME)
         }
+        // The server in the bundle for Google Play has no update check, and
+        // ignores this; see build.sh.
+        args += "-update-check"
+        val dns = dnsServers(context)
+        if (dns.isNotEmpty()) {
+            args += listOf("-dns", dns)
+        }
         if (BuildConfig.BACKEND == "queue") {
             // The queue manager is found by trying its port on every host of
             // the network, as on iOS. mDNS cannot work from the server here: an
@@ -160,6 +167,23 @@ object Server {
         return link.linkAddresses
             .filter { it.address is Inet4Address }
             .joinToString(",") { "${it.address.hostAddress}/${it.prefixLength}" }
+    }
+
+    /**
+     * The DNS servers of the active network, separated by commas, for `-dns`.
+     * Empty if there are none.
+     *
+     * Go reads them from /etc/resolv.conf, which Android does not have. The
+     * link-local ones are left out: they need an interface name, which Go may
+     * not look up here.
+     */
+    private fun dnsServers(context: Context): String {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return ""
+        val link = cm.getLinkProperties(cm.activeNetwork ?: return "") ?: return ""
+        return link.dnsServers
+            .filter { !it.isLinkLocalAddress }
+            .mapNotNull { it.hostAddress }
+            .joinToString(",")
     }
 
     private fun readOutput(p: Process) {

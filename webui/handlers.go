@@ -41,6 +41,8 @@ type pageData struct {
 	// PeerApp names the other app on this phone that favorites can be sent
 	// to, or is empty.
 	PeerApp string
+	// Update is the newer version to tell about, if any.
+	Update updateNotice
 	// HasSetup marks a backend with a Setup of its own, the queue manager's.
 	// The Settings tab is there either way.
 	HasSetup bool

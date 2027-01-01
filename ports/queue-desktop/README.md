@@ -11,6 +11,9 @@ adds a tray menu:
   page opens in the browser instead.
 - **Stop** and **Start** stop and start the queue manager. Stop waits until the
   session with the karaoke unit has closed.
+- **Download version …** appears when a newer version is out, and downloads it in
+  the browser. The configuration page shows a notice too, and has the switch of
+  the daily check.
 - **Quit** stops the queue manager the same way and quits. The window closes
   with it.
 

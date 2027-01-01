@@ -83,4 +83,9 @@ The owner gives these answers to Apple, and has to agree with each one.
 | Encryption | Standard algorithms other than Apple's, and not available in France. | The app has its own DES code, only to find the machine, and Go's cryptography library. See the [French declaration](france/README.md). |
 | Sign-in for the reviewer | Not needed. | There are no accounts. |
 
+These answers, the privacy text and the [French declaration](france/README.md)
+rely on one thing: a copy from the App Store makes no request to the internet. So
+the iOS apps are built without the
+[check for newer versions](../../../docs/ARCHITECTURE.md#newer-versions).
+
 Apple may ask for a video of the app with a real machine. Have a short one ready.

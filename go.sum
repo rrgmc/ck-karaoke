@@ -1,5 +1,7 @@
 github.com/RangelReale/go-raknet v0.0.0-20260813174103-4ace5ce8d361 h1:DtAkQs4DIg99GF496vsWYlNmooj7Qu31O4AoY3BZHMk=
 github.com/RangelReale/go-raknet v0.0.0-20260813174103-4ace5ce8d361/go.mod h1:/yysjwfCXm2+2OY8mBazLzcxJ3irnylKCyG3FLgUPVU=
+github.com/RangelReale/personal-ai-shared/go/updatecheck v0.7.0 h1:dlWujzKhwYXf2rGahdL4QbifVUEb9yA/NfI9UMw2tY4=
+github.com/RangelReale/personal-ai-shared/go/updatecheck v0.7.0/go.mod h1:M3uO01oSp3yvjn804wtMqY7Xbzn8wTFNnKeJUl2hcz4=
 github.com/cenkalti/backoff v2.2.1+incompatible h1:tNowT99t7UNflLxfYYSlKYsBpXdEet03Pg2g16Swow4=
 github.com/cenkalti/backoff v2.2.1+incompatible/go.mod h1:90ReRw6GdpyfrHakVjL/QHaoyV4aDUVVkXQJJJ3NXXM=
 github.com/coder/websocket v1.8.14 h1:9L0p0iKiNOibykf283eHkKUHHrpG7f65OE3BhhO7v9g=

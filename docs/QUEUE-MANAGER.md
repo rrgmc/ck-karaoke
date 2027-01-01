@@ -23,7 +23,9 @@ go run ./cmd/ck-queue-manager -v
   first start), `settings.json`, the learned song lengths, the server's id and
   the token secret, and, when kept, the evening.
 - `ports/queue-desktop` is the same server in the system tray. It shows the
-  configuration page in a window of its own.
+  configuration page in a window of its own, and looks for a newer version once a
+  day ([Newer versions](ARCHITECTURE.md#newer-versions)). The command line does
+  not.
 
 ## Layers
 

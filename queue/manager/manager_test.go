@@ -1,6 +1,9 @@
 package manager
 
 import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"testing"
 
@@ -9,6 +12,7 @@ import (
 
 	"github.com/rrgmc/ck-karaoke/queue/fair"
 	"github.com/rrgmc/ck-karaoke/queue/kmapi"
+	"github.com/rrgmc/ck-karaoke/updates"
 )
 
 func TestSettingsValidate(t *testing.T) {
@@ -85,4 +89,35 @@ func TestKeptHexSurvivesARestart(t *testing.T) {
 	b, err := keptHex(path, 8)
 	require.NoError(t, err)
 	assert.Equal(t, a, b)
+}
+
+func TestUpdateActions(t *testing.T) {
+	release := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"schema":1,"version":"9.0.0","url":"https://example.com/release"}`))
+	}))
+	defer release.Close()
+	m := &Manager{cfg: Config{Updates: updates.New(updates.Options{App: updates.QueueManager, Version: "1.0.0",
+		URL: release.URL, File: filepath.Join(t.TempDir(), "updates.json")})}}
+	act := func(m *Manager, action string) (int, updateDTO) {
+		r := httptest.NewRequest("POST", "/admin/update/"+action, nil)
+		r.SetPathValue("action", action)
+		w := httptest.NewRecorder()
+		m.updateAction(w, r)
+		var d updateDTO
+		_ = json.Unmarshal(w.Body.Bytes(), &d)
+		return w.Code, d
+	}
+
+	code, d := act(m, "check")
+	assert.Equal(t, http.StatusOK, code)
+	assert.Equal(t, updateDTO{Checks: true, Enabled: true, Version: "1.0.0", Newer: "9.0.0",
+		Page: "https://example.com/release"}, d)
+	_, d = act(m, "skip")
+	assert.Empty(t, d.Newer)
+	_, d = act(m, "off")
+	assert.False(t, d.Enabled)
+	code, _ = act(m, "unknown")
+	assert.Equal(t, http.StatusNotFound, code)
+	code, _ = act(&Manager{}, "check")
+	assert.Equal(t, http.StatusNotFound, code, "a copy that does not check")
 }

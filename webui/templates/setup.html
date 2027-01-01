@@ -63,6 +63,12 @@
   {{template "_demostart"}}
   {{end}}
 
+  {{if .HasUpdates}}
+  <div id="settings-updates">
+    {{template "_settings_updates.html" .Updates}}
+  </div>
+  {{end}}
+
   {{/* An ordinary outside link; every port hands it to the system's browser. */}}
   <h3 class="h6 mt-3">{{t "Privacy"}}</h3>
   <a href="{{privacyURL}}" target="_blank" rel="noopener">{{t "Privacy policy"}}</a>
