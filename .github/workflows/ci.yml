@@ -34,6 +34,9 @@ permissions:
 env:
   WAILS_VERSION: v2.17.0
 
+# Every macOS job runs on xcode-27, GitHub's Apple silicon macOS 27 image with
+# Xcode 27. macos-latest still has Xcode 26. Keep release.yml on the same image.
+
 # A new push to a pull request cancels its older run. Every other run has a
 # group of its own, so the full runs on master all finish.
 concurrency:
@@ -82,7 +85,7 @@ jobs:
         os: >-
           ${{ fromJSON(format('["ubuntu-latest"{0}{1}]',
           (needs.changes.outputs.full == 'true' || contains(fromJSON(needs.changes.outputs.platforms), 'windows')) && ',"windows-latest"' || '',
-          (needs.changes.outputs.full == 'true' || contains(fromJSON(needs.changes.outputs.platforms), 'macos')) && ',"macos-latest"' || '')) }}
+          (needs.changes.outputs.full == 'true' || contains(fromJSON(needs.changes.outputs.platforms), 'macos')) && ',"xcode-27"' || '')) }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -130,7 +133,7 @@ jobs:
             timeout: 45
           - os: windows-latest
             tags: desktop,production
-          - os: macos-latest
+          - os: xcode-27
             tags: desktop,production
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.timeout || 20 }}
@@ -220,7 +223,7 @@ jobs:
           - os: ubuntu-24.04
             timeout: 45
           - os: windows-latest
-          - os: macos-latest
+          - os: xcode-27
     runs-on: ${{ matrix.os }}
     timeout-minutes: ${{ matrix.timeout || 20 }}
     defaults:
@@ -295,7 +298,7 @@ jobs:
     if: >-
       (needs.changes.outputs.main == 'true' && needs.changes.outputs.full == 'true')
       || contains(fromJSON(needs.changes.outputs.components), 'ios')
-    runs-on: macos-latest
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7

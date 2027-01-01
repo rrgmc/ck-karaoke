@@ -140,7 +140,7 @@ jobs:
   macos:
     name: macOS disk images
     needs: [ci, version]
-    runs-on: macos-latest
+    runs-on: xcode-27
     defaults:
       run:
         working-directory: ports/desktop
@@ -252,7 +252,7 @@ jobs:
         include:
           - os: windows-latest
             artifact: queue-windows
-          - os: macos-latest
+          - os: xcode-27
             artifact: queue-macos
           - os: ubuntu-24.04
             artifact: queue-linux
@@ -335,7 +335,7 @@ jobs:
   ios:
     name: iOS IPA (unsigned)
     needs: [ci, version]
-    runs-on: macos-latest
+    runs-on: xcode-27
     env:
       VERSION: ${{ needs.version.outputs.version }}
     steps:
