@@ -372,4 +372,19 @@ var portuguese = map[string]string{
 	"No file was chosen.":                                                  "Nenhum arquivo foi escolhido.",
 	"Save the song list file":                                              "Salvar o arquivo da lista de músicas",
 	"Song list (*.db)":                                                     "Lista de músicas (*.db)",
+
+	// Newer versions of the app.
+	"%s %s is out.":                     "Saiu o %s %s.",
+	"Download":                          "Baixar",
+	"Open the release page":             "Abrir a página da versão",
+	"What's new":                        "Novidades",
+	"Later":                             "Depois",
+	"Skip this version":                 "Pular esta versão",
+	"New versions":                      "Novas versões",
+	"This is version %s.":               "Esta é a versão %s.",
+	"Look for a new version once a day": "Procurar uma nova versão uma vez por dia",
+	"Check now":                         "Procurar agora",
+	"This is the latest version.":       "Esta é a versão mais recente.",
+	"Version %s is out.":                "Saiu a versão %s.",
+	"The check did not work. It needs an internet connection.": "Não foi possível procurar. É preciso ter conexão com a internet.",
 }

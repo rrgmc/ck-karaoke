@@ -313,6 +313,21 @@ body {
   font-size: 0.85rem;
 }
 
+.update-notice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  text-align: center;
+  background: #e7f1ff;
+  color: #0a3069;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.85rem;
+}
+
+.update-notice a:not(.btn) { color: inherit; }
+
 .offline-banner {
   background: #f8d7da;
   color: #842029;

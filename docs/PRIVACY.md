@@ -9,7 +9,7 @@ by or affiliated with the makers of Videoke VSK, CooKara or RafKara units.
 ## What the app collects
 
 Nothing. The app has no accounts, no advertising and no analytics, and it sends
-no data to the developer or to any other company.
+no data about you to the developer or to any other company.
 
 ## What stays on your device
 
@@ -24,10 +24,18 @@ Uninstalling the app deletes all of this.
 
 ## Network use
 
-The app talks only to the karaoke unit on your local network. It finds the unit
+Apart from the check for new versions below, the app talks only to the karaoke
+unit on your local network. It finds the unit
 by a broadcast on that network, then sends it the commands you choose. The app
 runs a small web server inside itself to show its screens. That server accepts
 connections only from the same device, never from the network.
+
+Once a day the app asks GitHub whether a newer version is out. The request
+carries the app's name and version, and nothing about you. As with any website,
+GitHub sees your IP address, and
+[GitHub's privacy policy](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement)
+applies. You can turn the check off in **Settings**. Copies from Google Play and
+the iPhone and iPad app never make this request.
 
 When you tap a YouTube link, the app opens YouTube in your browser or in the
 YouTube app. From then on, YouTube's own privacy policy applies.

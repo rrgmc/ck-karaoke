@@ -43,6 +43,11 @@
      page rather than being trapped inside a scrolling list. */}}
 <div id="sheet"></div>
 {{if .Caps.Demo}}{{template "_demobanner"}}{{end}}
+{{/* A newer version of the app. Swapped over the event stream when a check
+     finds one, or when the notice is answered on another page. */}}
+<div id="update" sse-swap="update">
+  {{template "_update.html" .Update}}
+</div>
 <div id="banner" sse-swap="banner">
   {{template "_banner.html" (banner .Online .DeviceAddr .OfflineReason)}}
 </div>

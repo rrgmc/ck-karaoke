@@ -10,9 +10,16 @@ cd "$(dirname "$0")/../.."
 JNI=ports/android/app/src/main/jniLibs/arm64-v8a
 mkdir -p "$JNI"
 
+# Google Play forbids an app to update itself in another way, so the bundle's
+# server is built without the check for newer versions; see updates/check.go.
+tags=
+if [ "${1:-}" = bundle ]; then
+    tags=store
+fi
+
 echo "building the server for android/arm64"
 GOOS=android GOARCH=arm64 CGO_ENABLED=0 \
-    go build -trimpath -ldflags="-s -w" -o "$JNI/libckkaraoke.so" ./cmd/ck-karaoke-server
+    go build -tags "$tags" -trimpath -ldflags="-s -w" -o "$JNI/libckkaraoke.so" ./cmd/ck-karaoke-server
 
 # Both apps carry the same binary; the flavor tells it which backend to run
 # (-backend unit or queue, from BuildConfig.BACKEND).

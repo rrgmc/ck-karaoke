@@ -3,6 +3,7 @@ module github.com/rrgmc/ck-karaoke
 go 1.27.3
 
 require (
+	github.com/RangelReale/personal-ai-shared/go/updatecheck v0.7.0
 	github.com/coder/websocket v1.8.14
 	github.com/grandcat/zeroconf v1.0.0
 	github.com/sandertv/go-raknet v0.0.0-00010101000000-000000000000

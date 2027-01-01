@@ -44,6 +44,10 @@ type settingsData struct {
 	HasSongs bool
 	// OffersDemo shows the button that opens the demo.
 	OffersDemo bool
+	// Updates is the switch of the check for newer versions. HasUpdates is
+	// false in a copy that does not check.
+	HasUpdates bool
+	Updates    updateSettings
 }
 
 // errNoName refuses a name that is empty once cleaned.
@@ -63,6 +67,9 @@ func (s *Server) settings(r *http.Request) settingsData {
 	}
 	if db := s.cat(); db != nil {
 		out.Songs, out.HasSongs = db.Info(), true
+	}
+	if s.updates != nil {
+		out.HasUpdates, out.Updates = true, s.updateSettings()
 	}
 	return out
 }

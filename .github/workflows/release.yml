@@ -386,4 +386,7 @@ jobs:
             flags+=(--prerelease)
           fi
           (cd dist && sha256sum -- * > SHA256SUMS.txt)
+          # What the installed apps read to tell about this version.
+          .github/update-manifests.sh dist "${{ needs.version.outputs.version }}" \
+            "$GITHUB_REPOSITORY" "$GITHUB_REF_NAME" "${{ needs.version.outputs.prerelease }}"
           gh release create "$GITHUB_REF_NAME" "${flags[@]}" dist/*

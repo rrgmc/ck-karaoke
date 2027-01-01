@@ -153,6 +153,14 @@ Para guardar uma cópia de todas as pastas, abra **Ajustes** e toque em
 **Salvar ou restaurar todos os favoritos**. Um backup é um arquivo XML que você pode salvar e importar depois em
 qualquer celular ou computador.
 
+### Novas versões
+
+Uma vez por dia o aplicativo procura uma versão mais nova no GitHub. Quando há
+uma, um aviso no topo permite baixá-la, deixar para depois ou pular essa versão.
+O aplicativo nunca instala nada sozinho. Em **Ajustes** ficam o botão **Procurar
+agora** e a opção que desliga a procura diária. As cópias do Google Play e o
+aplicativo para iPhone e iPad não procuram.
+
 ## Solução de problemas
 
 **O aplicativo não encontra o aparelho.** Confira se o aparelho e o seu

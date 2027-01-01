@@ -34,6 +34,8 @@ ports/android   ports/ios   ports/desktop   cmd/ck-karaoke-server
   a `webui.Backend`: the unit's long-lived session in `webui.Device`, or a CK
   Queue Manager through `queue/remote`.
 - `server` assembles everything from a `server.Config`.
+- `updates` looks for newer versions of an app. `webui`, `queue/manager` and the
+  tray app show what it finds; see [Newer versions](#newer-versions).
 - `i18n` holds the translations that `webui` and `ports/desktop` use.
 - `queue/...` is a second, separate server: the queue manager, which owns the
   unit's queue and serves KaraokeMachine's API. It shares `protocol`, `client`
@@ -341,6 +343,39 @@ through the system's Save dialog and answers `204 No Content`.
 Importing needs no native code on iOS. The file input accepts `.xml`,
 `text/xml` and `application/xml` together, because Android's picker filters on
 MIME type and iOS maps the list to UTTypes.
+
+## Newer versions
+
+`updates.Checker` tells when a newer release is out. It runs the
+[`updatecheck`](https://github.com/RangelReale/personal-ai-shared/tree/master/go/updatecheck)
+module of `personal-ai-shared`, which other apps share, and keeps its state in
+`updates.json` beside the favorites, or in the queue manager's data directory.
+It only notifies: the system's browser downloads the file.
+
+- **One manifest per app.** A release holds three apps, and a manifest has one
+  download per platform. `.github/update-manifests.sh` attaches `update.json`
+  (CK Karaoke), `update-ck-queue-remote.json` and
+  `update-ck-queue-manager.json`. Installed apps read these names from the latest
+  release, so they must not change.
+- **A port turns it on** with `server.Config.UpdateCheck`. The demo never checks.
+- **Builds for a store leave the check out**, which switching it off would not do.
+  Google Play forbids an app it distributes to
+  [update itself](https://support.google.com/googleplay/android-developer/answer/16559646)
+  in another way, and the App Store forbids
+  [dormant features](https://developer.apple.com/app-store/review/guidelines/).
+  The iOS apps never have it, and `ports/android/build.sh bundle` builds the Google
+  Play bundles with the tag `store`. `updates.Included` tells which build it is. The
+  App Store's [encryption declaration](../ports/ios/app-store/france/README.md)
+  also says that the app opens no TLS connection, and the check would open one.
+- **Android passes its DNS servers** (`-dns`). Go built without cgo reads them
+  from `/etc/resolv.conf`, which Android does not have.
+
+To try it, set `CK_UPDATE_URL` to a manifest of your own, as a URL or a
+`file://` URL:
+
+```bash
+CK_UPDATE_URL=file:///tmp/update.json go run ./cmd/ck-karaoke-server -update-check
+```
 
 ## Time zones on the phones
 

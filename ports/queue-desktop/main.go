@@ -32,6 +32,7 @@ import (
 	"fyne.io/systray"
 
 	"github.com/rrgmc/ck-karaoke/queue/manager"
+	"github.com/rrgmc/ck-karaoke/updates"
 )
 
 //go:embed icon.png
@@ -65,7 +66,10 @@ func main() {
 	}
 	logger, logOut, closeLog := openLog(dir)
 	defer closeLog()
-	svc := &service{dir: dir, listen: *listen, log: logger, logOut: logOut}
+	checker := updates.New(updates.Options{
+		App: updates.QueueManager, File: filepath.Join(dir, "updates.json"), Logger: logger,
+	})
+	svc := &service{dir: dir, listen: *listen, log: logger, logOut: logOut, updates: checker}
 	systray.Run(svc.ready, svc.stop)
 }
 
@@ -98,6 +102,9 @@ type service struct {
 	listen string
 	log    *slog.Logger
 	logOut io.Writer
+	// updates runs as long as the tray, also while the queue manager is
+	// stopped.
+	updates *updates.Checker
 
 	mu     sync.Mutex
 	cancel context.CancelFunc
@@ -120,6 +127,19 @@ func (s *service) ready() {
 	systray.AddSeparator()
 	open := systray.AddMenuItem("Open configuration", "Open the configuration page in a window")
 	s.toggle = systray.AddMenuItem("Stop", "Stop or start the queue manager")
+	// Hidden until a newer version is out.
+	update := systray.AddMenuItem("Download the new version", "Download the new version in the browser")
+	showUpdate := func() {
+		if u := s.updates.Available(); u != nil {
+			update.SetTitle("Download version " + u.Version)
+			update.Show()
+		} else {
+			update.Hide()
+		}
+	}
+	showUpdate()
+	s.updates.OnChange(showUpdate)
+	go s.updates.Run(context.Background())
 	systray.AddSeparator()
 	quit := systray.AddMenuItem("Quit", "Stop the queue manager and quit")
 
@@ -138,6 +158,10 @@ func (s *service) ready() {
 					s.stop()
 				} else {
 					s.start()
+				}
+			case <-update.ClickedCh:
+				if u := s.updates.Available(); u != nil {
+					s.openBrowser(updates.Link(u))
 				}
 			case <-quit.ClickedCh:
 				systray.Quit()
@@ -172,7 +196,7 @@ func (s *service) start() {
 	go func() {
 		defer close(done)
 		err := manager.Run(ctx, manager.Config{
-			DataDir: s.dir, Listen: s.listen, Logger: s.log,
+			DataDir: s.dir, Listen: s.listen, Logger: s.log, Updates: s.updates,
 			Ready: func(api, admin net.Addr) {
 				s.mu.Lock()
 				s.admin = admin.String()

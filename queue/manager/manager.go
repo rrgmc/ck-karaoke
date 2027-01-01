@@ -26,6 +26,7 @@ import (
 	"github.com/rrgmc/ck-karaoke/queue/fair"
 	"github.com/rrgmc/ck-karaoke/queue/feeder"
 	"github.com/rrgmc/ck-karaoke/queue/kmapi"
+	"github.com/rrgmc/ck-karaoke/updates"
 	"github.com/rrgmc/ck-karaoke/version"
 )
 
@@ -51,6 +52,10 @@ type Config struct {
 	Verbose bool
 	// Ready is called once both listeners are open.
 	Ready func(api, admin net.Addr)
+	// Updates checks for newer versions of the app. The configuration page
+	// shows what it finds, and its switch. Nil leaves both out. The caller
+	// runs it, so that it goes on while the queue manager is stopped.
+	Updates *updates.Checker
 	// Progress reports the catalogue download on a first start.
 	Progress func(have, total int)
 }

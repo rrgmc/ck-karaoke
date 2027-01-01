@@ -144,6 +144,14 @@ direction.
 To keep a copy of every folder, open **Settings** and tap **Save or restore all
 favorites**. A backup is an XML file that you can save and later import on any phone or computer.
 
+### New versions
+
+Once a day the app looks on GitHub for a newer version. When one is out, a
+notice at the top offers to download it, to hide it until later or to skip that
+version. The app never installs anything by itself. **Settings** has **Check
+now** and a switch for the daily check. Copies from Google Play and the iPhone
+and iPad app do not check.
+
 ## Troubleshooting
 
 **The app does not find the unit.** Check that the unit and your phone or

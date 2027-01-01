@@ -13,6 +13,7 @@ or any of the apps.
 | `favorites/xmlbackup` | every folder as an XML backup file |
 | `webui` | the web UI: handlers, templates, static assets, event stream |
 | `server` | assembles the whole server from a `Config` |
+| `updates` | tells when a newer release of one of the apps is out |
 | `queue/fair` | the queue manager's fair queue: singers, requests and turns |
 | `queue/feeder` | plays a fair queue on the unit, one song ahead |
 | `queue/kmapi` | KaraokeMachine's HTTP API and mDNS announcement, for KM Remote |
