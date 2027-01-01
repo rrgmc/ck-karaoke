@@ -122,6 +122,9 @@ label `ci:full`. Add that label to a change that could break another platform;
 without it, such a break shows on `master` after the merge. To run everything on
 a branch by hand, use `gh workflow run ci.yml --ref <branch>`.
 
+The macOS and iOS jobs, of CI and of a release, run on GitHub's `xcode-27` image:
+macOS 27 on Apple silicon, with Xcode 27.
+
 The `changes` job decides what runs, from the path lists at the top of the
 workflow. Update them when you add a folder, a port or a platform's own file.
 Documentation, the [project page](#project-page) and a change of

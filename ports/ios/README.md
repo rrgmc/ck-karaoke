@@ -250,7 +250,7 @@ is what permits plain HTTP to it, and is the counterpart of Android's
 ## Build and run traps
 
 - **Xcode needs the iOS platform installed**, separately from the SDK. With it
-  missing, `xcodebuild` reports *"iOS 26.5 is not installed"* and marks every
+  missing, `xcodebuild` reports *"iOS 27.3 is not installed"* and marks every
   destination — simulators included — ineligible, so nothing iOS builds at all.
   Fix with `xcodebuild -downloadPlatform iOS`, or Xcode → Settings → Components.
   The Go side is unaffected: it only needs the SDK, which is why `build.sh` works
@@ -298,7 +298,7 @@ is what permits plain HTTP to it, and is the counterpart of Android's
   iPadOS 17.7, and the attempt invalidates the tunnel any `--console` stream is
   running over.
 
-## Xcode 26 puts the code in a dylib
+## Xcode puts the code in a dylib
 
 A debug build's `CKKaraoke.app/CKKaraoke` is a ~40 KB launcher stub; the real binary
 is `CKKaraoke.app/CKKaraoke.debug.dylib`, around 14 MB. Checking the wrong one for Go
