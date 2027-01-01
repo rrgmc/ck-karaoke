@@ -85,6 +85,7 @@ func (a *App) startup(ctx context.Context) {
 		Name:         protocol.HostName(),
 		Logger:       logger,
 		SaveFile:     a.saveFile,
+		OpenURL:      func(url string) { runtime.BrowserOpenURL(ctx, url) },
 		UpdateCheck:  true,
 		// A first launch waits for the user to answer the local network prompt.
 		WaitForDevice: true,

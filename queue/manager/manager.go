@@ -56,6 +56,9 @@ type Config struct {
 	// shows what it finds, and its switch. Nil leaves both out. The caller
 	// runs it, so that it goes on while the queue manager is stopped.
 	Updates *updates.Checker
+	// OpenURL opens the update notice's links in the system's browser. Nil
+	// leaves them to the page, which cannot open them in the tray app's window.
+	OpenURL func(url string)
 	// Progress reports the catalogue download on a first start.
 	Progress func(have, total int)
 }
