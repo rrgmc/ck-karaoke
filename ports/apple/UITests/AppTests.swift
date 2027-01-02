@@ -119,11 +119,13 @@ final class AppTests: XCTestCase {
     func testThePlaceIsKeptOverARestart() {
         launch("-songs", "demo")
         see("40 songs")
+        let atTheTop = firstSong()
         list.swipeUp(velocity: 500)
         // The place is kept when the list stands still.
         sleep(2)
         let before = firstSong()
-        XCTAssertFalse(before.contains("3 CAROÇOS"), "the list moved")
+        XCTAssertNotEqual(before, "none")
+        XCTAssertNotEqual(before, atTheTop, "the list moved")
         launch("-songs", "demo")
         XCTAssertTrue(list.waitForExistence(timeout: 20))
         sleep(2)
@@ -140,11 +142,14 @@ final class AppTests: XCTestCase {
         XCTAssertEqual(firstSong(), before)
     }
 
-    /// The song of the first row that is seen under everything above the list.
+    /// The number of the song at the top. Like `ListScroll`, it takes the first row of which at least half is seen.
     private func firstSong() -> String {
         let top = list.frame.minY
-        let rows = list.staticTexts.matching(NSPredicate(format: "label CONTAINS '#'")).allElementsBoundByIndex
-        return rows.filter { $0.frame.minY >= top }.min { $0.frame.minY < $1.frame.minY }?.label ?? "none"
+        let number = NSPredicate(format: "label CONTAINS '#'")
+        let rows = list.cells.containing(number).allElementsBoundByIndex
+        // A point more, because a row that is brought to the top may stand a part of a point above it.
+        let first = rows.filter { $0.frame.midY + 1 >= top }.min { $0.frame.minY < $1.frame.minY }
+        return first?.descendants(matching: .any).matching(number).firstMatch.label ?? "none"
     }
 
     /// The states that need a machine, or an answer that a test cannot give.
