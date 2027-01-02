@@ -131,8 +131,9 @@ final class AppModel {
                 screens = ScreenModels()
                 screen = .songs
             }
-        case .now(let now): control.now = now
-        case .queue(let queue): control.queue = queue
+        // A machine that is away tells nothing true. `gap` says so, after a moment in which both stay.
+        case .now(let now): if now.online { control.now = now }
+        case .queue(let queue): if !queue.offline { control.queue = queue }
         case .notice(let said):
             // The first start shows the connection in its place.
             if songList?.ready != false { say(said) }

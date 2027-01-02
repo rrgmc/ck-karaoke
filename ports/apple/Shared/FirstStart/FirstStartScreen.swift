@@ -96,6 +96,7 @@ private struct AddressCard: View {
                     .focused($isTyping)
                     .onSubmit { connect(to: address) }
                     .padding(.horizontal, 12)
+                    .padding(.vertical, 8)
                     .frame(minHeight: touchTarget)
                     .background(Color(.screen), in: .rect(cornerRadius: 12))
                     .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color(problem == nil ? .divider : .alert)))

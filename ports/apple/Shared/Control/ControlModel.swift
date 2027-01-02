@@ -1,7 +1,8 @@
 import CKCore
 import Observation
 
-/// The song that plays and the queue, as the machine last told them. `AppModel` sets both.
+/// The song that plays and the queue, as the machine last told them. `AppModel` sets both, and its `gap` says when
+/// they no longer hold.
 @MainActor @Observable
 final class ControlModel {
     var now = Now()

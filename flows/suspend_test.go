@@ -2,11 +2,13 @@ package flows
 
 import (
 	"context"
+	"errors"
 	"io"
 	"log/slog"
 	"testing"
 	"time"
 
+	"github.com/rrgmc/ck-karaoke/client"
 	"github.com/rrgmc/ck-karaoke/protocol"
 	"github.com/stretchr/testify/assert"
 )
@@ -156,4 +158,19 @@ func TestSleepReportsCancelledContext(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("sleep ignored the cancelled context")
 	}
+}
+
+// A unit that stays off is worth one sentence. The text of the error names
+// another local port at each attempt.
+func TestAUnitThatIsOffIsToldOnce(t *testing.T) {
+	d := testDevice(t)
+	told := 0
+	d.OnConnection(func(bool, error) { told++ })
+	d.reportDialFailure(errors.New("read udp 127.0.0.1:50001: connection refused"))
+	d.reportDialFailure(errors.New("read udp 127.0.0.1:50002: connection refused"))
+	assert.Equal(t, 1, told)
+	d.reportDialFailure(client.ErrBusy)
+	assert.Equal(t, 2, told, "another reason is news")
+	d.reportDialFailure(errors.New("read udp 127.0.0.1:50003: connection refused"))
+	assert.Equal(t, 3, told)
 }

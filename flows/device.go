@@ -45,8 +45,8 @@ type Device struct {
 	client      *client.Client
 	err         error
 	since       time.Time
-	// lastDialErr suppresses repeat notifications while reconnecting.
-	lastDialErr string
+	// lastFailure suppresses repeat notifications while reconnecting.
+	lastFailure Reason
 	// lastStatus is when the device last pushed state. It broadcasts roughly
 	// every 1.5s unprompted, so silence is the most reliable sign the session
 	// has died — more reliable than RakNet's own view, which stays "connected"
@@ -125,7 +125,7 @@ func (d *Device) research(ctx context.Context) {
 	d.mu.Lock()
 	d.addr = addr
 	// What failed at the old address is news again at this one.
-	d.lastDialErr = ""
+	d.lastFailure = ""
 	moved := d.onAddress
 	d.mu.Unlock()
 	d.logger.Info("device found at a new address", "addr", addr, "was", current)
@@ -473,7 +473,7 @@ func (d *Device) watch(ctx context.Context, c *client.Client, suspendC <-chan st
 func (d *Device) setUp(c *client.Client) {
 	d.mu.Lock()
 	was := d.client != nil
-	d.client, d.err, d.since, d.lastDialErr = c, nil, time.Now(), ""
+	d.client, d.err, d.since, d.lastFailure = c, nil, time.Now(), ""
 	d.lastStatus = time.Now()
 	fn := d.onConnection
 	d.mu.Unlock()
@@ -498,8 +498,10 @@ func (d *Device) setDown(err error) {
 // seconds while the backoff grinds on.
 func (d *Device) reportDialFailure(err error) {
 	d.mu.Lock()
-	same := d.lastDialErr != "" && d.lastDialErr == err.Error()
-	d.lastDialErr = err.Error()
+	// Not the error's own text, which may name another local port each time.
+	reason := ReasonOf(err)
+	same := d.lastFailure == reason
+	d.lastFailure = reason
 	fn := d.onConnection
 	d.mu.Unlock()
 	if fn != nil && !same {

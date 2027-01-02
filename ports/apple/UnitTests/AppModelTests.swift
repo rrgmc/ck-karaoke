@@ -67,6 +67,17 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(app.queueCount, 0)
     }
 
+    func testWhatPlaysStaysForTheFirstMomentsOfAGap() {
+        let app = staged()
+        app.hear(.connection(Connection(online: true)))
+        app.hear(.now(Now(online: true, hasSong: true, title: "Harbor")))
+        app.hear(.connection(lost))
+        app.hear(.now(Now()))
+        app.hear(.queue(QueueList(offline: true)))
+        XCTAssertNil(app.gap)
+        XCTAssertEqual(app.control.playing(app.words).title, "Harbor")
+    }
+
     func testAnotherSongListBeginsAtItsOwnPlace() {
         let app = staged()
         let first = app.screens
