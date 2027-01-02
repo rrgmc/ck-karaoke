@@ -17,6 +17,8 @@ struct StartView: View {
         #if CK_TRIAL
         if let songs = Launch.longList {
             LongListTrial(songs: songs, page: Launch.longListPage, row: Launch.longListRow)
+        } else if let check = Launch.coreCheck {
+            check
         } else {
             first
         }

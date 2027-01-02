@@ -55,6 +55,8 @@ CLAUDE.local.md
 # the signing team of whoever builds them.
 /ports/apple/*.xcodeproj/
 /ports/apple/Generated/
-/ports/apple/Frameworks/
+/ports/apple/Core/Frameworks/
+/ports/apple/Core/.build/
+/ports/apple/Core/Package.resolved
 /ports/apple/build/
 /ports/apple/Local.xcconfig

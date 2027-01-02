@@ -15,9 +15,18 @@ final class ScrollingTests: XCTestCase {
     /// The songs come fifty at a time, as from a core that reads on.
     func testWithPages() { measureSwipes(["-long-list-page", "50"]) }
 
+    /// The same rows, which the Go core reads from a song list fifty at a time. `scrolling.sh` says which list.
+    func testFromTheCore() {
+        measureSwipes(opening: ["-core-songs", ProcessInfo.processInfo.environment["CK_SONGS"] ?? "demo"])
+    }
+
     private func measureSwipes(_ arguments: [String]) {
+        measureSwipes(opening: ["-long-list", "11000"] + arguments)
+    }
+
+    private func measureSwipes(opening arguments: [String]) {
         let app = XCUIApplication()
-        app.launchArguments = ["-long-list", "11000"] + arguments
+        app.launchArguments = arguments
         app.launch()
         let list = app.collectionViews["long-list"]
         XCTAssertTrue(list.waitForExistence(timeout: 60))
