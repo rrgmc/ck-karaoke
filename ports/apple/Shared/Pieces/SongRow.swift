@@ -18,10 +18,21 @@ struct SongRow: View {
         let star: StarButton.Labels
         /// Its page on YouTube.
         let link: String
+        // What the machine does with the song, and why it cannot now.
+        let add: String
+        let request: String
+        let next: String
+        let now: String
+        let away: String
 
         init(_ words: Words) {
             star = .init(favorite: words("Add to favorites"), favorited: words("In your favorites"))
             link = words("Find it on YouTube")
+            add = words("Add to queue")
+            request = words("Request this song")
+            next = words("Play next")
+            now = words("Play now")
+            away = words("Device offline")
         }
     }
 
