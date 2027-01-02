@@ -50,6 +50,8 @@ const (
 	CodeNoFile           Code = "no-file"
 	CodeNameEmpty        Code = "name-empty"
 	CodeCodeEmpty        Code = "code-empty"
+	CodeBadAddress       Code = "bad-address"
+	CodeClosed           Code = "closed"
 )
 
 // Error is a failure as an app gets it: a code to act on and the sentence to
@@ -100,6 +102,8 @@ var knownErrors = []struct {
 	{ErrNoFile, CodeNoFile, "No file was chosen."},
 	{ErrNameEmpty, CodeNameEmpty, "Type a name first."},
 	{ErrCodeEmpty, CodeCodeEmpty, "Type the code first."},
+	{ErrBadAddress, CodeBadAddress, "That is not an address."},
+	{ErrClosed, CodeClosed, "The app is closing."},
 	{favorites.ErrNoName, CodeFolderNoName, "A folder needs a name."},
 	{favorites.ErrDuplicateName, CodeFolderDuplicate, "A folder with that name already exists."},
 	{favorites.ErrLastFolder, CodeLastFolder, "This is the only folder left, so it cannot be deleted."},
