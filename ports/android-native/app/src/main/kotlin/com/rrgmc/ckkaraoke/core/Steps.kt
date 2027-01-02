@@ -149,7 +149,7 @@ abstract class SessionSteps internal constructor() {
      * no part in it.
      */
     fun youTubeLink(artist: String, title: String): String =
-        callNow("youTubeLink", JSONObject().put("artist", artist).put("title", title)) as String
+        callNow("youTubeLink", JSONObject().put("artist", artist).put("title", title)) as String? ?: ""
 
     /**
      * `songAction` runs one of a song's buttons. A machine that did not confirm the command is no error:
