@@ -79,6 +79,27 @@ func (l Lang) Tag() string {
 	return string(l)
 }
 
+// Name is the language's name in itself, for a list to choose from.
+func (l Lang) Name() string {
+	if l == Portuguese {
+		return "Português"
+	}
+	return "English"
+}
+
+// Words is every message in this language by its English text, for an app that
+// draws its screens itself. A message with values in it is a fmt format string;
+// see T.
+func (l Lang) Words() map[string]string {
+	out := map[string]string{}
+	for _, catalogue := range catalogues {
+		for msg := range catalogue {
+			out[msg] = l.T(msg)
+		}
+	}
+	return out
+}
+
 // Messages lists the English messages a language translates, for tests that
 // check a catalogue against the messages the code uses. English has none.
 func (l Lang) Messages() []string {

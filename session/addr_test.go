@@ -1,4 +1,4 @@
-package server
+package session
 
 import (
 	"io"
@@ -20,30 +20,30 @@ func TestRememberedAddressIsValidated(t *testing.T) {
 	path := filepath.Join(dir, "device.addr")
 
 	for _, bad := range []string{
-		"", "   ", "not-an-address", "10.0.4.62", // no port
-		"10.0.4.", "999.1.1.1:35379", ":35379",
+		"", "   ", "not-an-address", "192.0.2.62", // no port
+		"192.0.2.", "999.1.1.1:35379", ":35379",
 	} {
 		require.NoError(t, os.WriteFile(path, []byte(bad), 0o644))
-		assert.Empty(t, readAddr(path), "should reject %q", bad)
+		assert.Empty(t, ReadAddr(path), "should reject %q", bad)
 	}
 
-	require.NoError(t, os.WriteFile(path, []byte("  10.0.4.62:35379\n"), 0o644))
-	assert.Equal(t, "10.0.4.62:35379", readAddr(path), "and accept a good one, trimmed")
+	require.NoError(t, os.WriteFile(path, []byte("  192.0.2.62:35379\n"), 0o644))
+	assert.Equal(t, "192.0.2.62:35379", ReadAddr(path), "and accept a good one, trimmed")
 }
 
 func TestReadAddrOnMissingFile(t *testing.T) {
-	assert.Empty(t, readAddr(filepath.Join(t.TempDir(), "absent")))
+	assert.Empty(t, ReadAddr(filepath.Join(t.TempDir(), "absent")))
 }
 
 func TestRememberAddrRoundTrips(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "device.addr")
 
-	rememberAddr(path, "10.0.4.62:35379", quietLogger())
-	assert.Equal(t, "10.0.4.62:35379", readAddr(path))
+	RememberAddr(path, "192.0.2.62:35379", quietLogger())
+	assert.Equal(t, "192.0.2.62:35379", ReadAddr(path))
 
 	// A move to a new address must replace the old one, not append to it.
-	rememberAddr(path, "10.0.4.63:35379", quietLogger())
-	assert.Equal(t, "10.0.4.63:35379", readAddr(path))
+	RememberAddr(path, "192.0.2.63:35379", quietLogger())
+	assert.Equal(t, "192.0.2.63:35379", ReadAddr(path))
 
 	// And no temporary files left lying beside it.
 	entries, err := os.ReadDir(filepath.Dir(path))
@@ -54,7 +54,7 @@ func TestRememberAddrRoundTrips(t *testing.T) {
 // An unwritable location costs the next start its fallback and nothing more.
 func TestRememberAddrSurvivesAnUnwritableDirectory(t *testing.T) {
 	assert.NotPanics(t, func() {
-		rememberAddr(filepath.Join(t.TempDir(), "no-such-dir", "device.addr"),
-			"10.0.4.62:35379", quietLogger())
+		RememberAddr(filepath.Join(t.TempDir(), "no-such-dir", "device.addr"),
+			"192.0.2.62:35379", quietLogger())
 	})
 }

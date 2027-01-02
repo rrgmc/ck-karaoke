@@ -55,6 +55,11 @@ type Device struct {
 	suspended bool
 	suspendC  chan struct{}
 	resumeC   chan struct{}
+	// parkedC is closed once Run has closed the session after Suspend, or by
+	// Resume. Nil while not suspended, and after it is closed.
+	parkedC chan struct{}
+	// searchNow makes Run search before its next dial; see Search.
+	searchNow bool
 }
 
 // NewDevice returns a Device for addr, presenting the given client identity.
@@ -120,12 +125,12 @@ func (d *Device) research(ctx context.Context) {
 	d.logger.Info("device found at a new address", "addr", addr, "was", current)
 }
 
-// Suspend closes the session and stops reconnecting until Resume is called.
+// Suspend closes the session and stops reconnecting until Resume is called. It
+// returns at once; WaitSuspended waits until the session is closed.
 //
-// This is for iOS, which has no equivalent of the foreground service the Android
-// app uses to stay connected: the app is suspended shortly after it stops being
-// looked at, and a session left open would hold one of the device's five client
-// slots until the unit timed it out by itself. Nothing on a desktop needs this.
+// This is for the phones, which stop an app soon after it leaves the screen. A
+// session left open would hold one of the device's five client slots until the
+// unit timed it out by itself. Nothing on a desktop needs this.
 func (d *Device) Suspend() {
 	d.mu.Lock()
 	if d.suspended {
@@ -133,7 +138,7 @@ func (d *Device) Suspend() {
 		return
 	}
 	d.suspended = true
-	d.resumeC = make(chan struct{})
+	d.resumeC, d.parkedC = make(chan struct{}), make(chan struct{})
 	close(d.suspendC) // watch is waiting on this
 	d.mu.Unlock()
 	d.logger.Info("suspending the device session")
@@ -152,6 +157,7 @@ func (d *Device) Resume() {
 	d.suspended = false
 	d.suspendC = make(chan struct{})
 	close(d.resumeC) // Run is waiting on this
+	d.parkedLocked()
 	d.mu.Unlock()
 	d.logger.Info("resuming the device session")
 }
@@ -163,11 +169,66 @@ func (d *Device) Suspended() bool {
 	return d.suspended
 }
 
+// parkedLocked tells WaitSuspended that there is nothing left to wait for.
+func (d *Device) parkedLocked() {
+	if d.parkedC != nil {
+		close(d.parkedC)
+		d.parkedC = nil
+	}
+}
+
+// WaitSuspended waits, after Suspend, until the session is closed and the
+// device has been told. It needs Run to be running.
+func (d *Device) WaitSuspended(ctx context.Context) error {
+	d.mu.RLock()
+	parkedC := d.parkedC
+	d.mu.RUnlock()
+	if parkedC == nil {
+		return nil
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-parkedC:
+		return nil
+	}
+}
+
+// Search looks for the device now, and moves to the address the resolver
+// gives. It closes an open session and cuts a dial or a wait short. It does
+// nothing without a resolver, or while suspended: Run then searches after
+// Resume.
+func (d *Device) Search() {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.resolve == nil {
+		return
+	}
+	d.searchNow = true
+	if !d.suspended {
+		close(d.suspendC)
+		d.suspendC = make(chan struct{})
+	}
+}
+
+// takeSearch reports whether Search was called since the last time.
+func (d *Device) takeSearch() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	now := d.searchNow
+	d.searchNow = false
+	return now
+}
+
 // waitResume blocks while suspended, reporting false if the context ended first.
 func (d *Device) waitResume(ctx context.Context) bool {
-	d.mu.RLock()
+	d.mu.Lock()
 	suspended, resumeC := d.suspended, d.resumeC
-	d.mu.RUnlock()
+	if suspended {
+		// Run has closed the session by the time it waits here.
+		d.parkedLocked()
+	}
+	d.mu.Unlock()
 	if !suspended {
 		return true
 	}
@@ -228,15 +289,22 @@ func (d *Device) Run(ctx context.Context) {
 		if !d.waitResume(ctx) {
 			return
 		}
-		if search {
-			d.research(ctx)
+		// Taken before the search, so that a Suspend or a Search during it cuts
+		// what follows short.
+		d.mu.RLock()
+		suspendC := d.suspendC
+		d.mu.RUnlock()
+		if asked := d.takeSearch(); search || asked {
+			searchCtx, cancelSearch := context.WithCancel(ctx)
+			stopWatching := cancelOn(searchCtx, suspendC, cancelSearch)
+			d.research(searchCtx)
+			stopWatching()
+			cancelSearch()
 			if ctx.Err() != nil {
 				return
 			}
 		}
-		d.mu.RLock()
-		suspendC, addr := d.suspendC, d.addr
-		d.mu.RUnlock()
+		addr := d.Addr()
 
 		// No address yet: the app has never found the device, and this search
 		// did not either. Search again soon rather than on the slow ladder,
@@ -262,11 +330,18 @@ func (d *Device) Run(ctx context.Context) {
 		identity := d.identity
 		d.mu.RUnlock()
 		dialCtx, cancelDial := context.WithTimeout(ctx, DialTimeout)
+		stopWatching := cancelOn(dialCtx, suspendC, cancelDial)
 		c, err := client.Dial(dialCtx, addr, client.Options{
 			Identity: &identity,
 			Logger:   d.logger,
 		})
 		cancelDial()
+		stopWatching()
+		if err != nil && interrupted(suspendC) {
+			// Cut short by Suspend or Search, which says nothing about the
+			// address.
+			continue
+		}
 		// A failed dial may mean the device has moved; a session that came up
 		// proves the address, so the next reconnect tries it first.
 		search = err != nil
@@ -496,6 +571,30 @@ func (d *Device) Do(fn func(*client.Client) error) error {
 		return err
 	}
 	return fn(c)
+}
+
+// cancelOn calls cancel when interrupt closes, until ctx ends or the function
+// it returns is called.
+func cancelOn(ctx context.Context, interrupt <-chan struct{}, cancel func()) (stop func()) {
+	done := make(chan struct{})
+	go func() {
+		select {
+		case <-interrupt:
+			cancel()
+		case <-ctx.Done():
+		case <-done:
+		}
+	}()
+	return sync.OnceFunc(func() { close(done) })
+}
+
+func interrupted(c <-chan struct{}) bool {
+	select {
+	case <-c:
+		return true
+	default:
+		return false
+	}
 }
 
 // sleep waits, reporting false only if the context ended — a suspend cuts the

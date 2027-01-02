@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/rrgmc/ck-karaoke/protocol"
 )
@@ -120,5 +122,52 @@ func TestDeviceStartingErrorDependsOnTheAddress(t *testing.T) {
 			assert.False(t, d.Online())
 			assert.ErrorIs(t, d.LastError(), tt.want)
 		})
+	}
+}
+
+// runDevice runs a device against a port where nothing answers, until the test
+// ends. The returned counter counts searches.
+func runDevice(t *testing.T) (*Device, *atomic.Int32) {
+	t.Helper()
+	d := testDevice(t)
+	var searches atomic.Int32
+	d.SetResolver(func(_ context.Context, current string) (string, error) {
+		searches.Add(1)
+		return current, nil
+	}, true)
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { defer close(done); d.Run(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+	return d, &searches
+}
+
+// Suspend during a dial ends the dial, so an app that is about to be frozen
+// need not wait for it.
+func TestSuspendCutsADialShort(t *testing.T) {
+	d, searches := runDevice(t)
+	require.Eventually(t, func() bool { return searches.Load() > 0 }, 5*time.Second, time.Millisecond)
+	assert.NoError(t, d.WaitSuspended(t.Context()), "nothing to wait for")
+
+	d.Suspend()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	require.NoError(t, d.WaitSuspended(ctx))
+	before := searches.Load()
+	d.Search()
+	time.Sleep(50 * time.Millisecond)
+	assert.Equal(t, before, searches.Load(), "a suspended device does not search")
+
+	d.Resume()
+	require.Eventually(t, func() bool { return searches.Load() > before }, 5*time.Second, time.Millisecond)
+}
+
+func TestSearchLooksAgainAtOnce(t *testing.T) {
+	d, searches := runDevice(t)
+	require.Eventually(t, func() bool { return searches.Load() > 0 }, 5*time.Second, time.Millisecond)
+	for range 3 {
+		before := searches.Load()
+		d.Search()
+		require.Eventually(t, func() bool { return searches.Load() > before }, 2*time.Second, time.Millisecond)
 	}
 }

@@ -19,6 +19,10 @@ var (
 	ErrNameEmpty = errors.New("the name is empty")
 	// ErrCodeEmpty refuses an empty access code.
 	ErrCodeEmpty = errors.New("the code is empty")
+	// ErrBadAddress refuses an address typed by hand.
+	ErrBadAddress = errors.New("not an address")
+	// ErrClosed is the answer to every step once the app has closed.
+	ErrClosed = errors.New("the app is closed")
 )
 
 // Settings is what the Settings screen shows, apart from the queue manager's

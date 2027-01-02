@@ -65,6 +65,9 @@ func (b *Backend) SetupInfo(ctx context.Context) flows.SetupInfo {
 		info.Err = wrap(err)
 		return info
 	}
+	b.mu.Lock()
+	b.level = a.Access
+	b.mu.Unlock()
 	info.Level, info.Room = a.Access.String(), a.Room.String()
 	return info
 }

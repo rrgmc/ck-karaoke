@@ -16,14 +16,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
-	"github.com/rrgmc/ck-karaoke/catalog"
 	"github.com/rrgmc/ck-karaoke/client"
-	"github.com/rrgmc/ck-karaoke/favorites"
-	"github.com/rrgmc/ck-karaoke/protocol"
-	"github.com/rrgmc/ck-karaoke/updates"
+	"github.com/rrgmc/ck-karaoke/flows"
+	"github.com/rrgmc/ck-karaoke/session"
 	"github.com/rrgmc/ck-karaoke/version"
 	"github.com/rrgmc/ck-karaoke/webui"
 )
@@ -173,107 +170,95 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	logger.Info("CK Karaoke", "version", version.Version, "backend", cfg.backend())
 
-	if cfg.backend() == BackendQueue {
-		return runQueue(ctx, cfg, logger)
-	}
-
-	// Generated, not chosen: the device accepts any UUID.
-	identity := protocol.NewIdentity()
-	// The device tags each reserved song with the name of the session that added
-	// it, so everything queued through this server carries this one name.
-	identity.Name = protocol.HostName()
-	if cfg.Name != "" {
-		identity.Name = protocol.CleanName(cfg.Name)
-	}
-	// A name set on the Settings page wins over the default the port passes,
-	// such as the phone's model.
-	nameFile := ""
-	if cfg.SongDB != "" {
-		nameFile = filepath.Join(filepath.Dir(cfg.SongDB), "name.txt")
-		if name := webui.ReadName(nameFile); name != "" {
-			identity.Name = name
-		}
-	}
-
-	// The device is found by searching. Hardcoding an address only ever worked
-	// on the network it was written on.
-	resolve := cfg.Resolve
-	if resolve == nil {
-		resolve = func(ctx context.Context) (string, []client.Device, error) {
-			return client.Resolve(ctx, cfg.Addr, cfg.DiscoverTimeout)
-		}
-	}
-
-	// Nothing here waits for the device. The song list and the favorites need
-	// none, and a search lasts the whole discovery timeout. The session
-	// searches in the background, and the song list, when there is none yet,
-	// comes over that session or from an imported file.
-	device := startAddr(cfg)
-	songs := openSongs(cfg.SongDB, logger)
-
-	favs, err := favorites.Open(cfg.FavDB)
+	app, err := session.OpenApp(cfg.app(logger))
 	if err != nil {
-		if songs != nil {
-			songs.Close()
-		}
 		return err
 	}
-	defer favs.Close()
-	logger.Info("favorites ready", "file", favs.Path(), "folderDelete", cfg.AllowFolderDelete)
+	defer func() {
+		if err := app.Close(); err != nil {
+			logger.Warn("closing the favorites", "error", err)
+		}
+	}()
+	logger.Info("favorites ready", "file", app.Favorites.Path(), "folderDelete", cfg.AllowFolderDelete)
 
-	// webui.New registers its callbacks on the device, and the session opens
-	// only when dev.Run starts below, so no update is missed.
-	dev := webui.NewDevice(device, identity, logger, nil)
-	if cfg.Addr == "" {
-		// A discovered address is searched for before the first dial, because
-		// it is only remembered, and again whenever it stops answering. An
-		// address the caller gave is the caller's to keep.
-		dev.SetResolver(deviceResolver(cfg, resolve, logger), true)
-	}
-	srv, err := webui.New(webui.UnitBackend(dev), songs, favs, logger, webui.Options{
+	opts := webui.Options{
 		AllowFolderDelete: cfg.AllowFolderDelete,
 		SaveFile:          cfg.SaveFile,
 		OpenURL:           cfg.OpenURL,
+		AppName:           app.Title,
 		PeerApp:           cfg.PeerApp,
-		SongListPath:      cfg.SongDB,
-		NameFile:          nameFile,
-		OffersDemo:        true,
-		Updates:           startUpdates(ctx, cfg, updates.Karaoke, logger),
-	})
+		SongListPath:      app.SongDB,
+		FetchSongList:     app.Fetch,
+		NameFile:          app.NameFile,
+		Updates:           app.Updates,
+		OffersDemo:        cfg.backend() == BackendUnit,
+	}
+	if cfg.backend() == BackendQueue {
+		opts.Accent = webui.AccentAmber
+	}
+	// webui.New registers its callbacks on the backend, and the session opens
+	// only when app.Run starts below, so no update is missed.
+	srv, err := webui.New(app.Backend, app.Songs, app.Favorites, logger, opts)
 	if err != nil {
-		if songs != nil {
-			songs.Close()
+		if app.Songs != nil {
+			app.Songs.Close()
 		}
 		return err
 	}
 	// The song list may arrive while serving, so it is the server's to hand
 	// back rather than this function's.
 	defer srv.Close()
-	site := newWithDemo(srv, filepath.Join(filepath.Dir(cfg.FavDB), "demo"), identity.Name, logger)
-	defer site.Close()
-	if cfg.OnDevice != nil {
+
+	var site pages = srv
+	if opts.OffersDemo {
+		demo := newWithDemo(srv, filepath.Join(filepath.Dir(cfg.FavDB), "demo"), app.Name, logger)
+		defer demo.Close()
+		site = demo
+	}
+	if dev := flows.DeviceOf(app.Backend); dev != nil && cfg.OnDevice != nil {
 		cfg.OnDevice(dev)
 	}
 
-	// Closed when the session has finished closing itself. Nothing waited for
-	// this before, which quietly defeated the whole reason main handles SIGTERM
-	// — see the shutdown branch below.
-	devDone := make(chan struct{})
+	// Closed when the session has finished closing itself. Without waiting for
+	// it the process could exit first, and the unit would go on showing a client
+	// connected until its own timeout expired, which main's SIGTERM handling
+	// exists to prevent. It matters on Android, which stops the server every
+	// time the phone has been away from it for ten minutes.
+	done := make(chan struct{})
 	go func() {
-		defer close(devDone)
-		dev.Run(ctx)
+		defer close(done)
+		app.Run(ctx, songHolder{srv})
 	}()
+	return serve(ctx, cfg, logger, site, app.Addr, done, app.CloseTime)
+}
 
-	// Cancelling ctx is what tells the session to close, but closing it is not
-	// instant: client.Close waits for the disconnect notification to actually
-	// go out, because go-raknet defers sending it to a tick loop a second later.
-	// Returning without waiting would let the process exit first, and the unit
-	// would go on showing a client connected until its own timeout expired —
-	// which main's SIGTERM handling exists to prevent.
-	//
-	// It matters on Android, which stops the server every time the phone has
-	// been away from it for ten minutes.
-	return serve(ctx, cfg, logger, site, device, devDone, client.CloseTimeout+time.Second)
+// app is the part of the configuration that says what to open.
+func (c Config) app(logger *slog.Logger) session.Config {
+	return session.Config{
+		Backend: c.backend(), Addr: c.Addr, DiscoverTimeout: c.DiscoverTimeout, Resolve: c.Resolve,
+		QueueSweep: c.QueueSweep, SweepNetworks: c.SweepNetworks,
+		SongDB: c.SongDB, FavDB: c.FavDB, LastAddrFile: c.LastAddrFile,
+		Name: c.Name, UpdateCheck: c.UpdateCheck, DNS: c.DNS, Logger: logger,
+	}
+}
+
+// songHolder is the pages' song list, for session.App.Run.
+type songHolder struct{ srv *webui.Server }
+
+func (h songHolder) Has() bool { return h.srv.Catalogue() != nil }
+func (h songHolder) Fetch()    { h.srv.FetchSongList() }
+
+// The backends a build can have; see package session.
+const (
+	BackendUnit  = session.BackendUnit
+	BackendQueue = session.BackendQueue
+)
+
+func (c Config) backend() string {
+	if c.Backend == "" {
+		return BackendUnit
+	}
+	return c.Backend
 }
 
 // serve listens, reports the address through cfg.Ready, and serves srv until
@@ -324,88 +309,13 @@ func serve(ctx context.Context, cfg Config, logger *slog.Logger, srv pages, devi
 	}
 }
 
-// startUpdates starts the update check, or returns nil when it is off or this
-// build has none.
-func startUpdates(ctx context.Context, cfg Config, app updates.App, logger *slog.Logger) *updates.Checker {
-	if !cfg.UpdateCheck || !updates.Included {
-		return nil
-	}
-	c := updates.New(updates.Options{
-		App:    app,
-		File:   filepath.Join(filepath.Dir(cfg.FavDB), "updates.json"),
-		Logger: logger,
-		DNS:    cfg.DNS,
-	})
-	go c.Run(ctx)
-	return c
-}
+// Environment variables the phone wrappers set before the server starts; see
+// LocalZone.
+const (
+	EnvZoneName   = session.EnvZoneName
+	EnvZoneOffset = session.EnvZoneOffset
+)
 
-// startAddr is the address the device session starts on: the one the caller
-// gave, or the one the device was last found at, or empty when it has never
-// been found.
-func startAddr(cfg Config) string {
-	if cfg.Addr != "" {
-		return client.WithDefaultPort(cfg.Addr)
-	}
-	return readAddr(cfg.LastAddrFile)
-}
-
-// openSongs opens the song list, or returns nil when there is none yet. An
-// unusable file is left for the next download or import to replace.
-func openSongs(path string, logger *slog.Logger) *catalog.DB {
-	if path == "" {
-		return nil
-	}
-	db, err := catalog.Open(path)
-	if err != nil {
-		if !errors.Is(err, os.ErrNotExist) {
-			logger.Warn("song database unusable; it will be downloaded again", "file", path, "error", err)
-		} else {
-			logger.Info("no song database yet; it will be downloaded", "file", path)
-		}
-		return nil
-	}
-	info := db.Info()
-	logger.Info("song catalogue ready",
-		"file", db.Path(), "songs", info.Songs, "artists", info.Singers, "version", info.DBVersion)
-	return db
-}
-
-// deviceResolver is the device session's search. It keeps the current address
-// when the device still answers there, and remembers whatever it settles on.
-func deviceResolver(cfg Config, resolve func(context.Context) (string, []client.Device, error),
-	logger *slog.Logger) webui.Resolver {
-	return func(ctx context.Context, current string) (string, error) {
-		device, found, err := resolve(ctx)
-		if err != nil {
-			return "", err
-		}
-		for _, d := range found {
-			if d.Addr == current {
-				device = current
-				break
-			}
-		}
-		if cfg.LastAddrFile != "" {
-			rememberAddr(cfg.LastAddrFile, device, logger)
-		}
-		logFound(logger, device, found)
-		return device, nil
-	}
-}
-
-// logFound reports what a search found.
-func logFound(logger *slog.Logger, device string, found []client.Device) {
-	switch {
-	case len(found) == 1:
-		logger.Info("found device", "addr", device, "info", found[0].Info.String())
-	case len(found) > 1:
-		others := make([]string, 0, len(found)-1)
-		for _, d := range found {
-			if d.Addr != device {
-				others = append(others, d.Addr)
-			}
-		}
-		logger.Info("found several devices", "using", device, "others", strings.Join(others, ", "))
-	}
-}
+// LocalZone builds the time zone the wrapper says it is in, or nil if it said
+// nothing. Pass it to Config.Local. See session.LocalZone.
+func LocalZone(getenv func(string) string) *time.Location { return session.LocalZone(getenv) }

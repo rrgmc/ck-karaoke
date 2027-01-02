@@ -41,6 +41,13 @@ type Backend struct {
 	onReached func()
 	// hooks counts OnReached calls under way, which Run waits for.
 	hooks sync.WaitGroup
+
+	// suspended stops Run from asking. cut ends what Run does now, resumeC is
+	// closed to release it, and parkedC once it has stopped; see Suspend.
+	suspended bool
+	cut       context.CancelFunc
+	resumeC   chan struct{}
+	parkedC   chan struct{}
 }
 
 // Resolver searches for the queue manager. current is the base address in
@@ -90,8 +97,106 @@ func (b *Backend) research(ctx context.Context) {
 	if base == "" || base == current {
 		return
 	}
+	b.forget()
 	b.client.SetBase(base)
 	b.log.Info("queue manager found at a new address", "addr", base, "was", current)
+}
+
+// forget drops what belongs to the queue manager in use, before a move to
+// another address: there may be another one there. The token and the seat come
+// back from their files by its id.
+func (b *Backend) forget() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.tokenFile != "" {
+		b.client.SetToken("")
+	}
+	b.id, b.name, b.level = "", "", wire.LevelView
+	b.state, b.queue = nil, nil
+}
+
+// Suspend stops asking the queue manager until Resume is called, for an app
+// that leaves the screen. It returns at once; WaitSuspended waits until Run has
+// stopped.
+func (b *Backend) Suspend() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.suspended {
+		return
+	}
+	b.suspended = true
+	b.resumeC, b.parkedC = make(chan struct{}), make(chan struct{})
+	if b.cut != nil {
+		b.cut()
+	}
+}
+
+// Resume asks again after Suspend.
+func (b *Backend) Resume() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if !b.suspended {
+		return
+	}
+	b.suspended = false
+	close(b.resumeC)
+	b.parkedLocked()
+}
+
+// WaitSuspended waits, after Suspend, until nothing more is asked. It needs Run
+// to be running.
+func (b *Backend) WaitSuspended(ctx context.Context) error {
+	b.mu.Lock()
+	parkedC := b.parkedC
+	b.mu.Unlock()
+	if parkedC == nil {
+		return nil
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-parkedC:
+		return nil
+	}
+}
+
+func (b *Backend) parkedLocked() {
+	if b.parkedC != nil {
+		close(b.parkedC)
+		b.parkedC = nil
+	}
+}
+
+// Search looks for the queue manager now, and moves to the address the
+// resolver gives.
+func (b *Backend) Search() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.cut != nil {
+		b.cut()
+	}
+}
+
+// begin waits while suspended. It then returns the context of one round of Run,
+// which Suspend and Search end, or false when ctx has ended.
+func (b *Backend) begin(ctx context.Context) (context.Context, bool) {
+	for {
+		b.mu.Lock()
+		if !b.suspended {
+			round, cut := context.WithCancel(ctx)
+			b.cut = cut
+			b.mu.Unlock()
+			return round, ctx.Err() == nil
+		}
+		resumeC := b.resumeC
+		b.parkedLocked()
+		b.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, false
+		case <-resumeC:
+		}
+	}
 }
 
 var _ flows.Backend = (*Backend)(nil)
@@ -121,6 +226,22 @@ func (b *Backend) Run(ctx context.Context) {
 	// Returning with a hook still running would let the caller close what the
 	// hook is using.
 	defer b.hooks.Wait()
+	for {
+		round, ok := b.begin(ctx)
+		if !ok {
+			return
+		}
+		b.follow(round)
+		if ctx.Err() != nil {
+			return
+		}
+		// Cut short by Suspend or Search.
+		b.setStream(false, nil)
+	}
+}
+
+// follow is Run until ctx ends.
+func (b *Backend) follow(ctx context.Context) {
 	backoff := time.Second
 	const maxBackoff = 30 * time.Second
 	for ctx.Err() == nil {
