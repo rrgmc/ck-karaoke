@@ -152,6 +152,22 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(CK_KARAOKE_ID).unittests
         GENERATE_INFOPLIST_FILE: true
 
+  # The same files for the Mac, without the long list in a window. CI runs these: they need no simulator.
+  MacUnitTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [UnitTests]
+    dependencies:
+      - target: CKKaraokeMac
+    settings:
+      base:
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        PRODUCT_BUNDLE_IDENTIFIER: $(CK_KARAOKE_ID).unittests
+        GENERATE_INFOPLIST_FILE: true
+        # The app's file has the name that people read, and not the one of its target.
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/$(CK_KARAOKE_NAME).app/Contents/MacOS/$(CK_KARAOKE_NAME)
+
   # Opens the gallery and takes pictures.
   UITests:
     type: bundle.ui-testing
@@ -209,8 +225,12 @@ schemes:
     build:
       targets:
         CKKaraokeMac: all
+        MacUnitTests: [test]
     run:
       config: Debug
+    test:
+      config: Debug
+      targets: [MacUnitTests]
     archive:
       config: Release
   CKQueueRemoteMac:
