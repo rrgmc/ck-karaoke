@@ -8,7 +8,10 @@
 
      Each is written on one line with no whitespace around it, so a button holds
      its icon and nothing else. An icon has no name of its own: the button needs
-     a label or an aria-label. */}}
+     a label or an aria-label.
+
+     The native apps take their icons from here too. They alone use "alert",
+     "folded" and "unfolded". */}}
 {{define "_icon"}}<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
 {{- if eq . "plus"}}<path d="M12 5v14M5 12h14"/>
 {{- else if eq . "minus"}}<path d="M5 12h14"/>
@@ -40,4 +43,7 @@
 {{- else if eq . "upload"}}<path d="M12 15V4M7 8.5l5-5 5 5M5 20h14"/>
 {{- else if eq . "send"}}<path d="M7 17L17 7M8.5 7H17v8.5"/>
 {{- else if eq . "receive"}}<path d="M17 7L7 17M15.5 17H7V8.5"/>
+{{- else if eq . "alert"}}<path d="M12 4L21.5 20h-19zM12 10v4.5M12 17.2v.1"/>
+{{- else if eq . "folded"}}<path d="M5 9l7 7 7-7"/>
+{{- else if eq . "unfolded"}}<path d="M5 15l7-7 7 7"/>
 {{- end}}</svg>{{end}}
