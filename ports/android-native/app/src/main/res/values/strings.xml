@@ -3,4 +3,5 @@
      package i18n of this repository, and reaches the screens as `Words`. Keep values-pt-rBR in step. -->
 <resources>
     <string name="no_screens">This trial app has no screens yet.</string>
+    <string name="connect">Connect</string>
 </resources>

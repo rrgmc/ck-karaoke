@@ -2,7 +2,7 @@
 # Runs something on one Android device. It builds nothing: run build.sh first.
 #
 #   ./ports/android-native/device.sh pictures <serial> <folder> [unit|queue]
-#   ./ports/android-native/device.sh test <serial> [unit|queue]
+#   ./ports/android-native/device.sh test <serial> [unit|queue] [Gradle options...]
 #
 # "pictures" saves every page of the gallery in every look. "test" builds and runs the tests that need a device.
 # **The serial has no default**, so that no phone that happens to be connected is taken. `adb devices` lists them.
@@ -28,6 +28,7 @@ test) ;;
 *) usage ;;
 esac
 flavor="${1:-unit}"
+[ $# = 0 ] || shift
 case "$flavor" in
 unit) id=com.rrgmc.ckkaraoke.trial ;;
 queue) id=com.rrgmc.ckqueueremote.trial ;;
@@ -42,8 +43,18 @@ on shell "input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard"
 
 if [ "$what" = test ]; then
     F="$(tr '[:lower:]' '[:upper:]' <<<"${flavor:0:1}")${flavor:1}"
+    arguments=()
+    # The tests of the service talk to a small karaoke unit on this computer. An emulator reaches it as 10.0.2.2, and
+    # on a phone they are skipped.
+    if [ "$flavor" = unit ] && [[ "$serial" == emulator-* ]]; then
+        unit="$(mktemp -d)"
+        go build -o "$unit/fakeunit" ../../internal/cmd/fakeunit
+        "$unit/fakeunit" -port 19510 &
+        trap 'kill %1; rm -rf "$unit"' EXIT
+        arguments=(-Pandroid.testInstrumentationRunnerArguments.fakeunit=10.0.2.2:19510)
+    fi
     # Gradle takes every connected device without this.
-    ANDROID_SERIAL="$serial" ./gradlew "connected${F}DebugAndroidTest"
+    ANDROID_SERIAL="$serial" ./gradlew "connected${F}DebugAndroidTest" ${arguments[@]+"${arguments[@]}"} "$@"
     exit
 fi
 

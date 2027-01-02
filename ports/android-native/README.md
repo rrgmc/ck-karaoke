@@ -1,8 +1,8 @@
 # CK Karaoke and CK Queue Remote, as native Android apps
 
 Both apps drawn with Jetpack Compose and Material 3, for phones and tablets with Android 8 or later.
-They have no screens yet. What is here is the project, the shared pieces that the screens are made of, and a
-gallery that shows them. [The plan](../../docs/plans/native-apps.md) says what comes next. The released apps are
+They have no screens yet. What is here is the project, the shared pieces that the screens are made of, a gallery
+that shows them, and the connection with its service. [The plan](../../docs/plans/native-apps.md) says what comes next. The released apps are
 in [`ports/android`](../android/README.md).
 
 ## Two flavors, and the trial identity
@@ -60,12 +60,90 @@ adb -s <serial> shell am start -n com.rrgmc.ckkaraoke.trial/com.rrgmc.ckkaraoke.
 adb -s <serial> logcat -s corecheck ckcore
 ```
 
+## The connection
+
+**No screen owns the session.** `CkApplication` holds the one `AppModel` of the process, and that holds the `Session`.
+Turning the phone or closing the window touches neither. A screen does two things with the model:
+
+- It collects the state, which has a `StateFlow` for each kind of update: `connection`, `now`, `queue`, `songList` and
+  so on. `words` has the texts in the chosen language, and `notices` the sentences to show for a moment.
+- It calls a step with `model.run { songAction(SongAction.RESERVE, id) }`, which throws a `SessionException` when the
+  step fails.
+
+`MainActivity` tells `CkApplication` when it is on the screen. The `ConnectionHolder` of the flavor then decides how
+long the connection stays:
+
+| | `unit`: `ServiceHolder` | `queue`: `ScreenHolder` |
+|---|---|---|
+| On the screen | connected, and `ConnectionService` runs | connected |
+| Off the screen | ten minutes more | not connected |
+| *Stop* in the notification, or the app swiped away | ends at once | there is no notification |
+| Back on the screen | connects again without a tap | the same |
+
+Closing the connection suspends the session. The databases stay open, so the songs and the favorites work without it.
+The session opens anew when the phone comes back in another network, language or time zone, which Go cannot see by
+itself.
+
+**After *Stop* over the app's own window**, the app stays on the screen without a connection, and `model.isConnecting`
+is false. A screen shows that, with a button for `CkApplication.connect()`.
+
+### The service of CK Karaoke
+
+**The service ends after the session, and never before.** When it has ended, Android may freeze the process. The unit
+then keeps the place of a session that is still open until it gives up on it, after about half a minute.
+
+- **It never returns `START_STICKY`.** Android would start it again with the app off the screen, where it may not go to
+  the foreground.
+- **The type is `connectedDevice`**, which Android has for a device that is used over the network. It needs the
+  permission `FOREGROUND_SERVICE_CONNECTED_DEVICE` and one from a fixed list. `CHANGE_WIFI_MULTICAST_STATE` is that
+  one, because the app finds the unit by a broadcast. Without it, Android ends the app as the service starts.
+- **Android sets no time limit for this type**, up to Android 17. The limits are for `dataSync`, `mediaProcessing` and
+  `shortService`. The ten minutes are the app's own.
+- **The service starts with the app on the screen**, where Android 12 and later allow it. When Android refuses it all
+  the same, the connection lasts as long as the app is on the screen.
+- **Notifications may be refused.** Android asks at the start, from Android 13. Without them everything else works:
+  only the notification and its *Stop* are missing.
+- **The person can swipe the notification away** since Android 14. It comes back while the session is open.
+- **An app that targets Android 17 (SDK 37) needs the permission `ACCESS_LOCAL_NETWORK`**, which the person grants.
+  This one targets 36 and has the access by itself.
+- **What ends the process at once leaves the unit untold:** a forced stop, and *Stop* in Android's own list of active
+  apps.
+
+Google Play asks about this service in *App content*, in the form for foreground services:
+
+| Question | Answer |
+|---|---|
+| Type and use | `connectedDevice`: interaction with an external device over a network connection |
+| What it does | It keeps the session with the karaoke unit in the local network open, for ten minutes after the person leaves the app |
+| If Android delays or interrupts it | The unit drops the phone. Songs cannot be queued until the app connects again |
+| Video | The app finds and connects to a unit, controls it, leaves the screen, and shows the notification with *Stop* |
+
+CK Queue Remote has no service, no notification and none of these permissions. `build.sh check` looks for them in its
+release APK. All of it is in `src/unit`, with a manifest of its own.
+
+### Starting without the network
+
+**Without an address the app searches the network for a unit.** A debug build takes one from the intent, for tests and
+for a developer. `10.0.2.2` is the computer, seen from an emulator:
+
+```bash
+go run ./internal/cmd/fakeunit             # a small unit on this computer, which tells how many sessions are open
+adb -s <serial> shell am start -n com.rrgmc.ckkaraoke.trial/com.rrgmc.ckkaraoke.MainActivity \
+  --es address 10.0.2.2:19510 --es folder try --ei hold 20
+```
+
+`--ez demo true` opens the demo, for which the address can be `127.0.0.1:9`, where nothing answers. `folder` is a data
+folder among the files that Android may delete, and `hold` the seconds that take the place of the ten minutes. The
+extras only count together with an address, and a release ignores them all.
+
 ## What is where
 
 All of it is under `app/src`:
 
 | Path | Holds |
 |---|---|
+| `main/.../model/` | `AppModel`, the one owner of the session, and its state for the screens |
+| `unit/`, `queue/` | what one app has alone: its colors, and how long it keeps its connection |
 | `main/.../core/` | the Go core: `Session`, and the types and steps that `internal/cmd/gennative` writes |
 | `main/.../pieces/` | the buttons, rows, filters, notices, player, sheets and frame that every screen is made of |
 | `main/.../lists/` | a list that reads on by itself and keeps its place |
@@ -74,7 +152,7 @@ All of it is under `app/src`:
 | `main/.../theme/Palette*.kt`, `*/res/` icons and launcher icons | written by `internal/cmd/gennative`. Never edit them: see [Icons and colors](../../docs/BUILDING.md) |
 | `debug/.../gallery/` | every piece with its samples and previews, in a debug build alone |
 | `test/`, `testDebug/` | the tests that need no device |
-| `androidTest/` | the tests on a device |
+| `androidTest/`, `androidTestUnit/`, `androidTestQueue/` | the tests on a device, for both apps and for one |
 
 ## Words
 
@@ -126,6 +204,10 @@ in dark, and at text sizes 1.3 and 2:
 This runs the tests that need a device. They open each page of the gallery, and check it for contrast, size of the
 touch targets and labels. Every command for a device takes its serial, so that no connected phone is used by
 accident.
+
+On an emulator, the tests of the service also run. They turn the phone, leave the app, press *Stop* and swipe the app
+away, and ask the unit of `internal/cmd/fakeunit` whether its place is free. `device.sh` starts that unit, and needs
+Go for it. On a phone they are skipped. **No test may start the app without an address.**
 
 **R8 runs on a release only, and what it removes fails only on a device.** `-Pshrink` gives a debug build the same
 rules, for a look at the gallery:

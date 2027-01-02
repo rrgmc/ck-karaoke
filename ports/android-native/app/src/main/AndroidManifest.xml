@@ -15,6 +15,7 @@
 
          No right-to-left layout: the app has no language that needs it. -->
     <application
+        android:name=".CkApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/no_transfer"
         android:enableOnBackInvokedCallback="true"
