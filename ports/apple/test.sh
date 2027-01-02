@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
-# Runs the tests of the native apps on a simulator. Generate the project first: build.sh --no-app.
+# Runs the tests of the native apps. Generate the project first: build.sh --no-app.
 #
-#   ports/apple/test.sh                       # the unit tests, on an iPhone
+#   ports/apple/test.sh                       # the unit tests, on an iPhone simulator
 #   ports/apple/test.sh 'iPad (A16)'          # ...on the simulator named
 #   ports/apple/test.sh --all [simulator]     # and the test that opens the gallery
 #   ports/apple/test.sh --pictures <folder> [simulator]   # that test alone, and its pictures
+#   ports/apple/test.sh --mac                 # the unit tests on this Mac, without those of the long list
 #
 # A simulator that was off is turned off again. The whole output is in ports/apple/build/test.log. A test that
-# takes longer than two minutes fails, and its result says what the app was doing. scrolling.sh measures the long list on a device.
+# takes longer than two minutes fails, and its result says what the app was doing. scrolling.sh measures the long
+# list on a device.
 set -euo pipefail
 
 tests=(-only-testing:UnitTests)
 name=''
 pictures=''
+mac=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --all) tests=() ;;
+        --mac) mac=1 ;;
         --pictures)
             [ $# -gt 1 ] || { echo "--pictures needs a folder" >&2; exit 2; }
             mkdir -p "$2"
@@ -37,11 +41,20 @@ if [ ! -d CKNative.xcodeproj ]; then
     exit 1
 fi
 # The first iPhone of the list, whatever its name is.
-if [ -z "$name" ]; then
+if [ "$mac" = 0 ] && [ -z "$name" ]; then
     name="$(xcrun simctl list devices available | sed -nE 's/^ +(iPhone [0-9][^(]*[^( ]) \(.*/\1/p' | head -1)"
 fi
-. ./simulator.sh "$name"
-[ "$was_off" = 0 ] || trap 'xcrun simctl shutdown "$id" 2> /dev/null || true' EXIT
+if [ "$mac" = 1 ]; then
+    name='this Mac'
+    scheme=CKKaraokeMac
+    destination='platform=macOS'
+    tests=(-only-testing:MacUnitTests)
+else
+    . ./simulator.sh "$name"
+    scheme=CKKaraoke
+    destination="id=$id"
+    [ "$was_off" = 0 ] || trap 'xcrun simctl shutdown "$id" 2> /dev/null || true' EXIT
+fi
 
 result="build/tests.xcresult"
 rm -rf "$result"
@@ -49,9 +62,9 @@ mkdir -p build
 echo "testing on $name"
 # The gallery's one test opens every page twice.
 limit=120
-[ "${tests[*]-}" = -only-testing:UnitTests ] || limit=900
+case "${tests[*]-}" in *UnitTests) ;; *) limit=900 ;; esac
 # One simulator and no clones of it. Each would take as much memory again.
-xcodebuild test -project CKNative.xcodeproj -scheme CKKaraoke -destination "id=$id" \
+xcodebuild test -project CKNative.xcodeproj -scheme "$scheme" -destination "$destination" \
     -derivedDataPath build/dd -resultBundlePath "$result" -parallel-testing-enabled NO \
     -test-timeouts-enabled YES -maximum-test-execution-time-allowance "$limit" \
     -default-test-execution-time-allowance "$limit" ${tests[@]+"${tests[@]}"} 2>&1 \

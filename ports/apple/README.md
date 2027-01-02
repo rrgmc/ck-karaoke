@@ -41,6 +41,7 @@ ports/apple/build.sh --device      # ...and for a device, unsigned
 ports/apple/build.sh --no-app      # the Xcode project alone
 ports/apple/core.sh --test         # the tests of the Go core from Swift, on this Mac
 ports/apple/test.sh                # the unit tests, on a simulator
+ports/apple/test.sh --mac          # the same on this Mac, without those of the long list
 ports/apple/test.sh --all          # and the test that opens every page of the gallery
 ```
 
@@ -49,6 +50,10 @@ Everything that they make is in `ports/apple/build`, `ports/apple/Generated`,
 ignores. After a change in Go, run `build.sh` or `core.sh` before building in
 Xcode. The version comes from
 `version/VERSION`. `XCODE` names another Xcode than `/Applications/Xcode.app`.
+
+**CI runs only `test.sh --mac`.** On its computer, the start of a simulator took 90 seconds and left a load of more
+than 370 on 3 cores, and the tests did not finish in 20 minutes. So run `test.sh` by hand after a change of a list
+or of a piece, on an iPhone and on an iPad.
 
 ### Signing
 

@@ -1,3 +1,4 @@
+#if os(iOS)
 import SwiftUI
 import XCTest
 
@@ -126,3 +127,4 @@ final class LongListTests: XCTestCase {
         XCTAssertNotNil(view.cellForItem(at: IndexPath(item: row + 1, section: 0)), "it is drawn", line: line)
     }
 }
+#endif
