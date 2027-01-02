@@ -15,6 +15,8 @@ struct LongList<Top: View, Row: View, End: View>: View {
     let scroll: ListScroll
     /// The row to open at, as soon as there are rows.
     var start: Int?
+    /// Called once the list stands there.
+    var arrived: () -> Void = {}
     /// Called for each row that appears less than a screen before the end, so that nobody meets the end.
     var nearTheEnd: () -> Void = {}
     /// What scrolls with the rows above the first one, such as how many there are.
@@ -57,7 +59,9 @@ struct LongList<Top: View, Row: View, End: View>: View {
             guard isOnItsWay, let start else { return }
             await scroll.go(to: min(start, count - 1))
             // Otherwise this view is gone, and the next one goes there.
-            if !Task.isCancelled { hasArrived = true }
+            guard !Task.isCancelled else { return }
+            hasArrived = true
+            arrived()
         }
     }
 }

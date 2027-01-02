@@ -1270,6 +1270,10 @@ data class SongList(
     val ready: Boolean = false,
     val songs: Int = 0,
     val songsText: String = "",
+    /** `demo` is set for the demo's own song list. A screen that holds rows of the other one drops them. */
+    val demo: Boolean = false,
+    /** `text` says, while there is none, that it arrives or where it comes from. */
+    val text: String = "",
     /**
      * `downloading` is set while it arrives. `have` and `total` are the bytes so far and in all. `total`
      * and `percent` are zero while nobody knows how many.
@@ -1287,6 +1291,8 @@ data class SongList(
         ready = json.getBoolean("ready"),
         songs = json.getInt("songs"),
         songsText = json.getString("songs_text"),
+        demo = json.getBoolean("demo"),
+        text = json.getString("text"),
         downloading = json.getBoolean("downloading"),
         have = json.getInt("have"),
         total = json.getInt("total"),

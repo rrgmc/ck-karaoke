@@ -38,6 +38,11 @@ type Artist struct {
 	Songs int    `json:"songs"`
 }
 
+// MaxPage is the most rows that one search returns. It is more than a unit's
+// whole song list, so that an app can read everything down to the row that
+// somebody left, and still bounds a mistaken limit.
+const MaxPage = 20_000
+
 // Query selects songs. A zero Query lists the whole catalogue.
 type Query struct {
 	// Text matches the song title. A bare number also matches the song id
@@ -69,22 +74,17 @@ type Query struct {
 	Limit  int
 }
 
+// pageLimit is how many rows a page has: 50 when nobody says.
+func pageLimit(limit int) int {
+	if limit <= 0 {
+		return 50
+	}
+	return min(limit, MaxPage)
+}
+
 // Search returns matching songs and the total number of matches.
 func (d *DB) Search(ctx context.Context, q Query) ([]Song, int, error) {
-	// The 200 cap protects against an unbounded page of the whole catalogue.
-	// A query already restricted to a set of ids is bounded by that set, so it
-	// may ask for all of them.
-	max := 200
-	if q.IDs != nil {
-		max = len(q.IDs) + 1
-	}
-	if q.Limit <= 0 || q.Limit > max {
-		if q.Limit <= 0 {
-			q.Limit = 50
-		} else {
-			q.Limit = max
-		}
-	}
+	q.Limit = pageLimit(q.Limit)
 
 	where, args := q.conditions()
 
@@ -213,9 +213,7 @@ func (q Query) conditions() (string, []any) {
 // SearchArtists lists performers, with how many songs each has, and the total
 // number matching.
 func (d *DB) SearchArtists(ctx context.Context, q Query) ([]Artist, int, error) {
-	if q.Limit <= 0 || q.Limit > 200 {
-		q.Limit = 50
-	}
+	q.Limit = pageLimit(q.Limit)
 
 	var clauses []string
 	var args []any

@@ -2125,6 +2125,10 @@ public struct SongList: Codable, Hashable, Sendable {
     public var ready: Bool
     public var songs: Int
     public var songsText: String
+    /// `demo` is set for the demo's own song list. A screen that holds rows of the other one drops them.
+    public var demo: Bool
+    /// `text` says, while there is none, that it arrives or where it comes from.
+    public var text: String
     /// `downloading` is set while it arrives. `have` and `total` are the bytes so far and in all. `total` and
     /// `percent` are zero while nobody knows how many.
     public var downloading: Bool
@@ -2140,6 +2144,8 @@ public struct SongList: Codable, Hashable, Sendable {
         ready: Bool = false,
         songs: Int = 0,
         songsText: String = "",
+        demo: Bool = false,
+        text: String = "",
         downloading: Bool = false,
         have: Int = 0,
         total: Int = 0,
@@ -2150,6 +2156,8 @@ public struct SongList: Codable, Hashable, Sendable {
         self.ready = ready
         self.songs = songs
         self.songsText = songsText
+        self.demo = demo
+        self.text = text
         self.downloading = downloading
         self.have = have
         self.total = total
@@ -2162,6 +2170,8 @@ public struct SongList: Codable, Hashable, Sendable {
         case ready
         case songs
         case songsText = "songs_text"
+        case demo
+        case text
         case downloading
         case have
         case total

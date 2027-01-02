@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// What the app opens. Until it has screens, that is the gallery in a debug build, and the long list with
-/// invented songs in any other trial build.
+/// What opens: the app, or what a launch argument asks for in its place. **The Mac app has no screens yet**, so it
+/// opens the gallery in a debug build, and the long list with invented songs in any other trial build.
 struct StartView: View {
+    var app: AppModel?
+
     var body: some View {
         #if DEBUG
         content
@@ -14,6 +16,10 @@ struct StartView: View {
     }
 
     @ViewBuilder private var content: some View {
+        if let app { RootView(app: app) } else { other }
+    }
+
+    @ViewBuilder private var other: some View {
         #if CK_TRIAL
         if let songs = Launch.longList {
             LongListTrial(songs: songs, page: Launch.longListPage, row: Launch.longListRow)

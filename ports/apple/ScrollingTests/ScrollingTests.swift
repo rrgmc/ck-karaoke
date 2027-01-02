@@ -20,15 +20,21 @@ final class ScrollingTests: XCTestCase {
         measureSwipes(opening: ["-core-songs", ProcessInfo.processInfo.environment["CK_SONGS"] ?? "demo"])
     }
 
+    /// The song screen of the app, over the same list.
+    func testTheSongScreen() {
+        measureSwipes(
+            opening: ["-songs", ProcessInfo.processInfo.environment["CK_SONGS"] ?? "demo"], list: "song-list")
+    }
+
     private func measureSwipes(_ arguments: [String]) {
         measureSwipes(opening: ["-long-list", "11000"] + arguments)
     }
 
-    private func measureSwipes(opening arguments: [String]) {
+    private func measureSwipes(opening arguments: [String], list name: String = "long-list") {
         let app = XCUIApplication()
         app.launchArguments = arguments
         app.launch()
-        let list = app.collectionViews["long-list"]
+        let list = app.collectionViews[name]
         XCTAssertTrue(list.waitForExistence(timeout: 60))
         // The place that the list opens at.
         XCTAssertTrue(list.cells.firstMatch.waitForExistence(timeout: 60))

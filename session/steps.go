@@ -157,6 +157,11 @@ type SongList struct {
 	Ready     bool   `json:"ready"`
 	Songs     int    `json:"songs"`
 	SongsText string `json:"songs_text"`
+	// Demo is set for the demo's own song list. A screen that holds rows of the
+	// other one drops them.
+	Demo bool `json:"demo"`
+	// Text says, while there is none, that it arrives or where it comes from.
+	Text string `json:"text"`
 	// Downloading is set while it arrives. Have and Total are the bytes so far
 	// and in all. Total and Percent are zero while nobody knows how many.
 	Downloading bool `json:"downloading"`
@@ -171,8 +176,13 @@ type SongList struct {
 
 func (c *call) songList() SongList {
 	st, settings := c.side.songs.State(), c.Settings()
+	text := ""
+	if !settings.HasSongs {
+		text = flows.SongListText(c.Lang, c.s.opts.Backend == BackendQueue, st.Downloading)
+	}
 	return SongList{
 		Ready: settings.HasSongs, Songs: settings.Songs.Songs, SongsText: settings.SongsText,
+		Demo: c.Caps().Demo, Text: text,
 		Downloading: st.Downloading, Have: st.Have, Total: st.Total, Percent: st.Percent,
 		CanImport: !settings.HasSongs && c.side.songs.Path != "", Problem: flows.Fail(c.Lang, st.Err),
 	}

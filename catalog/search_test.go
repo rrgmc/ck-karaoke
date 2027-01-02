@@ -2,6 +2,7 @@ package catalog
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -292,4 +293,25 @@ func hasSong(songs []Song, id int) bool {
 		}
 	}
 	return false
+}
+
+// An app that opens where somebody left reads every row down to there at once.
+func TestALongPage(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "song.db")
+	songs := make([]Song, 300)
+	for i := range songs {
+		songs[i] = Song{ID: i + 1, Title: fmt.Sprintf("SONG %03d", i), Artist: fmt.Sprintf("Artist %03d", i), LanType: 1}
+	}
+	require.NoError(t, Create(path, "FIXTURE", songs))
+	db, err := Open(path)
+	require.NoError(t, err)
+	defer db.Close()
+	for limit, want := range map[int]int{0: 50, 250: 250, MaxPage + 1: 300} {
+		found, _, err := db.Search(t.Context(), Query{Limit: limit})
+		require.NoError(t, err)
+		assert.Len(t, found, want)
+		artists, _, err := db.SearchArtists(t.Context(), Query{Limit: limit})
+		require.NoError(t, err)
+		assert.Len(t, artists, want)
+	}
 }

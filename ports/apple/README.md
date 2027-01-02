@@ -3,7 +3,9 @@
 CK Karaoke and CK Queue Remote with SwiftUI screens, for iOS 17 and macOS 14 or
 newer. Both come from the same sources. **They are trial apps**: their names and
 IDs are their own, so they install beside the released apps and never open their
-data. They have a gallery of their shared pieces, and no screens yet.
+data. On iOS they open to the first start, and then to the songs and the artists;
+*Now*, *Queue*, *Favorites* and *Settings* are empty places so far. On macOS they
+have the gallery of their shared pieces alone.
 
 The plan is in [docs/plans/native-apps.md](../../docs/plans/native-apps.md).
 
@@ -14,7 +16,10 @@ The plan is in [docs/plans/native-apps.md](../../docs/plans/native-apps.md).
 | `project.yml` | the Xcode project, which [XcodeGen](https://github.com/yonaskolb/XcodeGen) writes; edit this file and never the project |
 | `Identity.xcconfig` | the names and IDs of the apps, and the signing team |
 | `core.sh`, `Core` | the Go core: its build, and the Swift package `CKCore` that the screens call |
-| `Shared/App` | which app this is, its data folder, its launch arguments and its words |
+| `Shared/App` | the app model, the frame of tabs or sidebar, which app this is, its data folder, its launch arguments and its words |
+| `Shared/FirstStart` | what shows until the app has a song list |
+| `Shared/Songs` | the songs and the artists |
+| `Shared/Control`, `Shared/Favorites`, `Shared/Settings` | the other screens, and what they put on a song's row |
 | `Shared/Pieces` | the shared pieces: buttons, rows, filters, banners, the player, the sidebar |
 | `Shared/Lists` | the long list, its saved place, and the trial list with invented songs |
 | `Shared/Gallery` | the gallery and its samples, in debug builds alone |
@@ -31,6 +36,44 @@ with the keys of the package `i18n`. The pieces read them from `Words` in the
 environment: `words("Add to queue")`. Without a table a key is its own English
 text. Only the texts that the system shows are in `.strings` files.
 
+## The screens
+
+**`AppModel` is the one model of the app.** It opens the session, has the one loop
+over its `updates`, and holds the newest of each. Screens read it from the
+environment: `@Environment(AppModel.self)`. They ask the session through `ask`,
+which shows the sentence of a failure, or `attempt`, which returns it.
+
+- **What one screen shows has a model of its own** in `ScreenModels`, such as
+  `SongsModel`. All of them are made anew when the song list changes between the
+  real one and the demo's.
+- **`AppScreen` has a case for each screen**, and `RootView` draws it: in tabs, or
+  in the sidebar with `PlayerStrip` under it. Each screen has a `NavigationStack`
+  of its own. `app.screen = .now` goes to one.
+- **The buttons of a song's row come from the folder of their screen**, as
+  extensions of `SongLine`: `Control/SongControls.swift` has what the machine
+  does, and `Favorites/SongFavorites.swift` the star. A list never knows them.
+- **`app.gap` is what to say while no machine answers.** It waits five seconds,
+  because an app that comes back to the screen is offline for one.
+- **The app closes the connection when it leaves the screen**, and opens it again
+  when it returns. `RootView` does both.
+
+## Starting an app for a test
+
+Trial apps take these arguments, in Release builds too. Debug builds also have
+`-stage <state>`, which shows a state of the first start that needs a machine:
+`searching`, `denied`, `connected`, `downloading`, `failed` or `closed`.
+
+| Argument | Effect |
+|---|---|
+| `-address <address>` | looks for the machine there, and not on the whole network |
+| `-folder <name>` | keeps the app's data in a folder of that name, which starts empty |
+| `-songs <file>` | opens the app over a song list: a path, a file in the app's data folder, or `demo` for a copy of the demo's songs |
+| `-songs-row <row>` | opens that song list at that row |
+
+`-songs` begins anew at each start, unless `-folder` names a folder, and never
+searches the network. **Without `-address` or `-songs`, the app searches the
+network.** Give every test `-address 127.0.0.1:9`, where nothing answers.
+
 ## Building
 
 It needs Go, Xcode with the iOS platform, and XcodeGen (`brew install xcodegen`).
@@ -42,7 +85,7 @@ ports/apple/build.sh --no-app      # the Xcode project alone
 ports/apple/core.sh --test         # the tests of the Go core from Swift, on this Mac
 ports/apple/test.sh                # the unit tests, on a simulator
 ports/apple/test.sh --mac          # the same on this Mac, without those of the long list
-ports/apple/test.sh --all          # and the test that opens every page of the gallery
+ports/apple/test.sh --all          # and the tests that use the app, and open every page of the gallery
 ```
 
 Everything that they make is in `ports/apple/build`, `ports/apple/Generated`,
@@ -84,8 +127,7 @@ Release builds have them too, as long as the apps are trial apps.
 ## The gallery
 
 Each piece has samples, in `#if DEBUG` at the end of its file, and a case in
-`GalleryPage`. Give a new piece both. A debug build without other arguments
-opens the gallery.
+`GalleryPage`. Give a new piece both. `-gallery list` opens the list of its pages.
 
 | Argument | Effect |
 |---|---|
@@ -131,9 +173,10 @@ To measure it, connect a device, unlock it, and run:
 ports/apple/scrolling.sh <device ID>
 ```
 
-With `CK_SONGS=song.db` before it, the last test reads the song list that the app
-has downloaded, through the Go core. Without it, that test takes the demo, whose
-list is too short to measure.
+With `CK_SONGS=song.db` before it, two of the tests read the song list that the app
+has downloaded, through the Go core: one in a bare list, and `testTheSongScreen` in
+the real screen. Without it, they take the demo, whose list is too short to
+measure. The name of a test after the device ID runs that one alone.
 
 It installs a Release build, swipes, and prints the frame rate and the hitches,
 which are the frames that came too late.

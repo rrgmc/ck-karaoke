@@ -58,6 +58,9 @@ func (s *Session) newSide(app *App) *side {
 		d.ask()
 	})
 	app.Backend.OnConnection(d.connectionChanged)
+	if dev := flows.DeviceOf(app.Backend); dev != nil {
+		dev.OnAddress(func() { d.mark(KindConnection) })
+	}
 	return d
 }
 

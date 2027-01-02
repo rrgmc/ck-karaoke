@@ -4,7 +4,7 @@ import Observation
 import SwiftUI
 
 /// Runs the Go core step by step on a device, with the time of each step, and then shows its songs. **It is for the
-/// trial**, so Release builds have it until the apps have screens. `Launch` says how to open it.
+/// trial**, so Release builds have it. `Launch` says how to open it.
 ///
 /// The steps also go to the app's output.
 struct CoreCheck: View {
@@ -106,12 +106,6 @@ private final class CoreSongs {
             next = page.nextOffset
             hasMore = page.hasMore
         }
-    }
-}
-
-extension SongRow.Song {
-    fileprivate init(_ song: CKCore.Song) {
-        self.init(title: song.title, artist: song.artist, number: "#\(song.id)", isFavorite: song.favorite)
     }
 }
 
