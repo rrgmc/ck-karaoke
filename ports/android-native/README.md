@@ -28,27 +28,36 @@ task android:native:check                 # both kinds of both apps, the unit te
 ./ports/android-native/build.sh release unit
 ```
 
-It needs the Android SDK with its Android 37 platform. The Gradle wrapper brings Gradle. Every version is in
+It needs Go, and the Android SDK with its Android 37 platform and the NDK that `ndkVersion` names. The Gradle wrapper brings Gradle. Every version is in
 `gradle/libs.versions.toml` and `app/build.gradle.kts`. The version of the apps comes from `version/VERSION`.
 
 A release is signed with the key that `CK_KEYSTORE_FILE` names, with the same settings as
 [`ports/android`](../android/README.md), and with the debug key when nothing names one. The settings
 come from the environment, from `~/.gradle/gradle.properties` or from `local.properties`, which git ignores.
 
-## The place of the Go core
+## The Go core
 
-The core is not built yet. It needs these parts, and each has its place:
+The package `core` gives the screens a `Session`: a `suspend` function for each step, and `updates` with what changed.
+[ports/native/README.md](../native/README.md) has an example and the rules. `Records.kt` and `Steps.kt` are written by
+`task native:generate`; never edit them.
 
-| Part | Where |
-|---|---|
-| `libckcore.so`, built with cgo for `arm64-v8a` alone | `app/src/main/jniLibs/arm64-v8a/`, which git ignores. `build.sh` builds it before Gradle |
-| The NDK that builds it | `ndkVersion` in `app/build.gradle.kts`. CI installs the same version |
-| Pages of 16 KB | The library is linked with `-Wl,-z,max-page-size=16384`. The Android plugin aligns it in the APK. Check both on the finished APK |
-| JNA, which calls it from Kotlin | `gradle/libs.versions.toml`, as `net.java.dev.jna:jna` with the type `aar` |
-| The rules that keep JNA's classes | `app/proguard-rules.pro` |
+- **Gradle builds `libckcore.so` itself**, in the task `buildCore`, for `arm64-v8a` alone. It needs Go and the NDK of
+  `ndkVersion`, and does nothing when no Go code changed. The library has memory pages of 16 KB.
+- **`-Pstore` is for an app store**, which updates the app by itself. The core then has no check for updates.
+- **JNA calls the C functions**, by the names in `Core.kt`. `app/proguard-rules.pro` keeps them in a release.
+- **`org.json` reads the messages.** It is part of Android, so the app starts without loading another library, and R8
+  needs no rule for it.
 
 `abiFilters` leaves the libraries for other processors out of the app. An app that has one processor for only a
 part of its libraries installs there and then fails.
+
+A debug build can run the core step by step and show its songs, in the demo or, without `demo`, with the unit on the
+network. The times are on the screen and in the log:
+
+```bash
+adb -s <serial> shell am start -n com.rrgmc.ckkaraoke.trial/com.rrgmc.ckkaraoke.core.CoreCheckActivity --ez demo true
+adb -s <serial> logcat -s corecheck ckcore
+```
 
 ## What is where
 
@@ -56,6 +65,7 @@ All of it is under `app/src`:
 
 | Path | Holds |
 |---|---|
+| `main/.../core/` | the Go core: `Session`, and the types and steps that `internal/cmd/gennative` writes |
 | `main/.../pieces/` | the buttons, rows, filters, notices, player, sheets and frame that every screen is made of |
 | `main/.../lists/` | a list that reads on by itself and keeps its place |
 | `main/.../words/` | `Words`, the table of the interface's words |

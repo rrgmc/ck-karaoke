@@ -5,6 +5,8 @@
 #
 # "debug" is the default. "release" builds the small APKs, signed with the release key when CK_KEYSTORE_FILE is
 # set; see README.md. "check" builds both kinds, and runs the unit tests and lint, as CI does.
+# Gradle builds the Go core first, which needs Go and the NDK. `-Pstore` leaves out the check for updates, for an app
+# store.
 # "unit" is CK Karaoke and "queue" is CK Queue Remote. Without one of them, both are built.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -25,12 +27,6 @@ unit | queue)
     shift
     ;;
 esac
-
-# The Go core is built here, before Gradle, when there is one:
-#
-#   app/src/main/jniLibs/arm64-v8a/libckcore.so
-#
-# README.md says what it needs.
 
 tasks=()
 outs=()

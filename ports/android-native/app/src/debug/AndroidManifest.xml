@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The gallery of the shared pieces. It has no icon in the launcher, where the person who tries a debug build
-     would take it for another app: `adb` starts it. -->
+<!-- The gallery of the shared pieces, and the check of the Go core. They have no icon in the launcher, where the
+     person who tries a debug build would take them for other apps: `adb` starts them. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application>
         <activity
@@ -8,5 +8,10 @@
             android:exported="true"
             android:label="@string/gallery"
             android:windowSoftInputMode="adjustResize" />
+        <activity
+            android:name=".core.CoreCheckActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
+            android:exported="true"
+            android:label="@string/core_check" />
     </application>
 </manifest>

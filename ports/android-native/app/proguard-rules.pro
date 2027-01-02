@@ -1,4 +1,8 @@
 # The app's own rules for R8. The libraries bring theirs.
-#
-# The Go core will be called through JNA, which finds its own classes, the structures and the callbacks by their
-# names. The rules that keep them belong here, in the change that adds JNA.
+
+# JNA finds its own classes by name from native code, and its archive brings no rules.
+-keep class com.sun.jna.** { *; }
+-dontwarn java.awt.**
+
+# JNA looks up each C function by the name of the method.
+-keep interface com.rrgmc.ckkaraoke.core.CkCore { *; }
