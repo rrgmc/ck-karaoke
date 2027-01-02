@@ -13,7 +13,6 @@ var knownErrors = []struct {
 	err error
 	msg string
 }{
-	{errNothingIncoming, "Nothing was received, or it was already added."},
 	{errSongListDownload, "The song list could not be downloaded. It will be tried again on the next connection."},
 	{errSongListTooLarge, "That file is too large to be a song list."},
 	{errNotSongList, "That file is not a song list from a karaoke device."},

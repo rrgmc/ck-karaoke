@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -346,4 +347,126 @@ func TestDeletingAFolderNeedsTheSetting(t *testing.T) {
 	said, err := f.DeleteFolder(ctx, folder.ID)
 	require.NoError(t, err)
 	assert.Equal(t, "Deleted Party", said.Text)
+}
+
+// Two devices: what one shows, the other reads and adds.
+func TestAFolderTravelsAsACode(t *testing.T) {
+	from, _ := steps(t)
+	to, _ := steps(t)
+	ctx := t.Context()
+	party, _, err := from.CreateFolder(ctx, "Party")
+	require.NoError(t, err)
+
+	empty, err := from.FolderCode(ctx, party)
+	require.NoError(t, err)
+	require.NotNil(t, empty.Problem)
+	assert.Equal(t, flows.CodeNothingToShare, empty.Problem.Code)
+	_, err = from.SendFolder(ctx, party)
+	assert.Equal(t, flows.CodeNothingToShare, codeOf(t, err))
+
+	_, err = from.Favorites.AddSongs(ctx, party.ID, []int{77, 90001, 90002})
+	require.NoError(t, err)
+	code, err := from.FolderCode(ctx, party)
+	require.NoError(t, err)
+	assert.False(t, code.TooDense)
+	require.NotEmpty(t, code.QR)
+	assert.Len(t, code.QR[0], len(code.QR), "a QR code is a square")
+	assert.True(t, strings.HasPrefix(code.QR[0], "11111110"), "it starts with a finder pattern")
+
+	sent, err := from.SendFolder(ctx, party)
+	require.NoError(t, err)
+	assert.Equal(t, flows.Transfer{Kind: flows.TransferFolder, Data: code.Code}, sent)
+
+	read, err := to.ReadCode(ctx, code.Code)
+	require.NoError(t, err)
+	assert.Equal(t, "Party", read.Name)
+	assert.Equal(t, "3 songs", read.CountText)
+	assert.Equal(t, "Party", read.NewName)
+	assert.Zero(t, read.FolderID)
+
+	done, err := to.MergeCodeAsNew(ctx, code.Code)
+	require.NoError(t, err)
+	assert.Equal(t, 2, done.Added)
+	assert.Equal(t, "2 songs added", done.Text)
+	assert.Equal(t, 1, done.Unknown)
+	assert.Contains(t, done.UnknownText, "1 song is not in this device's song list")
+
+	read, err = to.ReadCode(ctx, code.Code)
+	require.NoError(t, err)
+	assert.Equal(t, done.FolderID, read.FolderID)
+	assert.Empty(t, read.NewName)
+	again, err := to.MergeCode(ctx, code.Code, done.FolderID)
+	require.NoError(t, err)
+	assert.Equal(t, "0 songs added, 2 already here", again.Text)
+
+	_, err = to.ReadCode(ctx, "12")
+	assert.Equal(t, flows.CodeBadShareCode, codeOf(t, err))
+	_, err = to.MergeCode(ctx, code.Code, 9999)
+	assert.Equal(t, flows.CodeNoFolder, codeOf(t, err))
+}
+
+func TestAFolderTooLargeForAQRCode(t *testing.T) {
+	f, _ := steps(t)
+	f.Songs = nil
+	folder, _, err := f.CreateFolder(t.Context(), "Everything")
+	require.NoError(t, err)
+	ids := make([]int, 2000)
+	for i := range ids {
+		ids[i] = 1000 + 7*i
+	}
+	_, err = f.Favorites.AddSongs(t.Context(), folder.ID, ids)
+	require.NoError(t, err)
+	code, err := f.FolderCode(t.Context(), folder)
+	require.NoError(t, err)
+	assert.True(t, code.TooDense)
+	assert.NotEmpty(t, code.Code)
+	assert.Empty(t, code.QR)
+}
+
+func TestMismatchTextHasNoMarkup(t *testing.T) {
+	assert.Equal(t, "This code came from Rock, and you are adding it to Party.",
+		flows.MismatchText(i18n.English, "Rock", "Party"))
+	assert.Empty(t, flows.MismatchText(i18n.English, "Rock", "Rock"))
+	assert.NotContains(t, flows.MismatchText(i18n.Portuguese, "A", "B"), "<")
+}
+
+func TestABackupRestoresOnAnotherDevice(t *testing.T) {
+	from, _ := steps(t)
+	to, _ := steps(t)
+	ctx := t.Context()
+	party, _, err := from.CreateFolder(ctx, "Party")
+	require.NoError(t, err)
+	_, err = from.Favorites.AddSongs(ctx, party.ID, []int{77, 90001, 90002})
+	require.NoError(t, err)
+
+	contents, err := from.BackupContents(ctx)
+	require.NoError(t, err)
+	assert.Len(t, contents.Folders, 1, "an empty folder is left out")
+	assert.Equal(t, "3 songs in 1 folder", contents.Text)
+
+	file, err := from.WriteBackup(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, contents.Filename, file.Name)
+	assert.Contains(t, file.Content, "ANCHORS IN MY COFFEE")
+	sent, err := from.SendBackup(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, flows.TransferBackup, sent.Kind)
+
+	read, err := to.ReadBackup(sent.Data)
+	require.NoError(t, err)
+	assert.Equal(t, flows.BackupRead{Folders: 1, Songs: 3, Text: "3 songs in 1 folder"}, read)
+	done, err := to.RestoreBackup(ctx, sent.Data)
+	require.NoError(t, err)
+	assert.Equal(t, "2 songs added", done.Text)
+	assert.Equal(t, "3 read from 1 folder, 1 folder created", done.Detail)
+	assert.NotEmpty(t, done.UnknownText)
+	done, err = to.RestoreBackup(ctx, sent.Data)
+	require.NoError(t, err)
+	assert.Equal(t, "3 read from 1 folder, 2 already here", done.Detail)
+
+	_, err = to.ReadBackup("<html/>")
+	assert.Equal(t, flows.CodeBadBackup, codeOf(t, err))
+	_, err = to.RestoreBackup(ctx, strings.Repeat(" ", flows.MaxBackup+1))
+	assert.Equal(t, flows.CodeBackupTooLarge, codeOf(t, err))
+	assert.Contains(t, flows.ErrorText(i18n.English, err), "larger than 8 MB")
 }

@@ -41,6 +41,8 @@ const (
 	CodeBadBackup       Code = "bad-backup"
 	CodeNewerBackup     Code = "newer-backup"
 	CodeEmptyBackup     Code = "empty-backup"
+	CodeBackupTooLarge  Code = "backup-too-large"
+	CodeNothingIncoming Code = "nothing-incoming"
 	CodeNoSongList      Code = "no-song-list"
 )
 
@@ -84,6 +86,7 @@ var knownErrors = []struct {
 	{ErrRequestsClosed, CodeRequestsClosed, "The host has paused requests for now."},
 	{ErrWrongCode, CodeWrongCode, "That code does not open anything. Check it and try again."},
 	{ErrUnsupported, CodeUnsupported, "This is not available here."},
+	{ErrNothingIncoming, CodeNothingIncoming, "Nothing was received, or it was already added."},
 	{ErrNoSongList, CodeNoSongList, "There is no song list yet."},
 	{favorites.ErrNoName, CodeFolderNoName, "A folder needs a name."},
 	{favorites.ErrDuplicateName, CodeFolderDuplicate, "A folder with that name already exists."},
@@ -111,6 +114,11 @@ func Fail(lang i18n.Lang, err error) *Error {
 	var done *Error
 	if errors.As(err, &done) {
 		return done
+	}
+	// Its sentence has a number in it.
+	if errors.Is(err, ErrBackupTooLarge) {
+		return &Error{Code: CodeBackupTooLarge, err: err,
+			Said: lang.T("that file is larger than %d MB, so it is not a favorites backup", MaxBackup>>20)}
 	}
 	for _, k := range knownErrors {
 		if errors.Is(err, k.err) {
