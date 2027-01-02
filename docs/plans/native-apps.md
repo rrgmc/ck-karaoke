@@ -296,10 +296,12 @@ command that changes stored state on the unit still needs the owner's yes.
 
 - [x] The Gradle project with its wrapper, a `task`, and the shared pieces with a gallery.
 - [x] The NDK build of the Go core, and JNA in the app.
-- [ ] Plus and minus buttons for the volumes, in place of the sliders of the shared pieces.
+- [x] Plus and minus buttons for the volumes, in place of the sliders of the shared pieces.
 - [ ] Everything in milestones 3 to 6, with the back gesture, edge-to-edge drawing and TalkBack.
-- [ ] The service with its notification. After the ten minutes, after *Stop* and after swiping the app away,
-      check on the unit that its place is free.
+- [x] The service with its notification, and the one model that the screens will use. The place is free after the
+      time limit, after *Stop* and after swiping the app away, on an emulator with the unit of the tests.
+- [ ] After the ten minutes, after *Stop* and after swiping the app away, check on the real unit that its place is
+      free.
 - [ ] **On a phone and the tablet emulator**, with the release build.
 
 ### 9. Android: CK Queue Remote

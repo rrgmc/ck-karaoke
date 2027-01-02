@@ -47,6 +47,16 @@ done
 
 ./gradlew "${tasks[@]}" "$@"
 
+# CK Queue Remote keeps no session, so it asks for nothing that a service needs.
+if [ "$kind" = check ] && [[ " $flavors " == *" queue "* ]]; then
+    aapt2="$(printf '%s\n' "${ANDROID_HOME:?set ANDROID_HOME to the Android SDK}"/build-tools/*/aapt2 | sort -V | tail -1)"
+    permissions="$("$aapt2" dump permissions app/build/outputs/apk/queue/release/app-queue-release.apk)"
+    if grep -E 'FOREGROUND_SERVICE|POST_NOTIFICATIONS|CHANGE_WIFI_MULTICAST_STATE' <<<"$permissions"; then
+        echo "build.sh: CK Queue Remote asks for a permission of CK Karaoke's service" >&2
+        exit 1
+    fi
+fi
+
 echo
 for out in "${outs[@]}"; do
     echo "output: ports/android-native/app/build/outputs/$out"

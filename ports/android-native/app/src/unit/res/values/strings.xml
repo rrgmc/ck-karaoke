@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The notification of the service, in the language of the phone. Keep values-pt-rBR in step. -->
+<resources>
+    <string name="notification_title">Karaoke remote</string>
+    <string name="notification_online">Connected to the karaoke device</string>
+    <string name="notification_offline">No connection to the karaoke device</string>
+    <string name="channel_description">Shown while the remote is connected to the karaoke device.</string>
+    <string name="stop">Stop</string>
+</resources>
