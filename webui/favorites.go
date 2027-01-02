@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
-	"strings"
 
 	"github.com/rrgmc/ck-karaoke/favorites"
 )
@@ -76,9 +75,8 @@ func (s *Server) toggleFavorite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	added, err := s.favs.Toggle(r.Context(), folderID, songID)
+	said, err := s.steps(r).ToggleFavorite(r.Context(), folderID, songID)
 	if err != nil {
-		s.logger.Error("toggling favorite", "folder", folderID, "song", songID, "error", err)
 		s.renderSheet(w, r, songID, errorText(langOf(r), err))
 		return
 	}
@@ -95,13 +93,7 @@ func (s *Server) toggleFavorite(w http.ResponseWriter, r *http.Request) {
 		s.starOOB(w, r, songID)
 	}
 
-	if name := s.folderName(r, folderID); name != "" {
-		if added {
-			withToast(w, toastGood, langOf(r).T("Added to %s", name))
-		} else {
-			withToast(w, toastInfo, langOf(r).T("Removed from %s", name))
-		}
-	}
+	say(w, said)
 }
 
 // createFolder adds a folder and returns to the picker.
@@ -111,14 +103,7 @@ func (s *Server) createFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	songID := atoiDefault(r.FormValue("song"), 0)
-	name := strings.TrimSpace(r.FormValue("name"))
-
-	_, err := s.favs.CreateFolder(r.Context(), name)
-	// A blank or duplicate name is the user's to fix and is reported to them;
-	// anything else is ours and worth logging.
-	if err != nil && !errors.Is(err, favorites.ErrNoName) && !errors.Is(err, favorites.ErrDuplicateName) {
-		s.logger.Error("creating folder", "name", name, "error", err)
-	}
+	_, said, err := s.steps(r).CreateFolder(r.Context(), r.FormValue("name"))
 
 	// Two entry points, one creation path. Without a song this came from the
 	// folder list, which has no sheet to report into: it re-renders itself and
@@ -129,7 +114,7 @@ func (s *Server) createFolder(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			withToast(w, toastBad, errorText(langOf(r), err))
 		} else {
-			withToast(w, toastGood, langOf(r).T("Created %s", name))
+			say(w, said)
 		}
 		return
 	}
@@ -139,16 +124,11 @@ func (s *Server) createFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.renderSheet(w, r, songID, "")
-	withToast(w, toastGood, langOf(r).T("Created %s", name))
+	say(w, said)
 }
 
-// renameFolder changes a folder's name from inside it.
-//
-// Not gated behind -allow-folder-delete: a rename loses nothing, and the flag
-// exists to stop a guest destroying a list rather than to keep it tidy. It does
-// change the name a sync code carries, so the other device will stop matching
-// this folder automatically — which the receiving page already handles by
-// offering the folders that do exist.
+// renameFolder changes a folder's name from inside it; see
+// flows.Flows.RenameFolder.
 func (s *Server) renameFolder(w http.ResponseWriter, r *http.Request) {
 	if !isHTMX(r) {
 		http.Redirect(w, r, "/", http.StatusSeeOther)
@@ -159,19 +139,13 @@ func (s *Server) renameFolder(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, r, errors.New("bad folder id"))
 		return
 	}
-	name := strings.TrimSpace(r.FormValue("name"))
-
-	err = s.favs.RenameFolder(r.Context(), id, name)
-	// A blank or duplicate name is the user's to fix; anything else is ours.
-	if err != nil && !errors.Is(err, favorites.ErrNoName) && !errors.Is(err, favorites.ErrDuplicateName) {
-		s.logger.Error("renaming folder", "folder", id, "name", name, "error", err)
-	}
+	said, err := s.steps(r).RenameFolder(r.Context(), id, r.FormValue("name"))
 
 	s.browse(w, r)
 	if err != nil {
 		withToast(w, toastBad, errorText(langOf(r), err))
 	} else {
-		withToast(w, toastGood, langOf(r).T("Renamed to %s", name))
+		say(w, said)
 	}
 }
 
@@ -192,9 +166,8 @@ func (s *Server) removeFavorite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	name := s.folderName(r, folderID)
-	if err := s.favs.RemoveSong(r.Context(), folderID, songID); err != nil {
-		s.logger.Error("removing a favorite", "folder", folderID, "song", songID, "error", err)
+	said, err := s.steps(r).RemoveFavorite(r.Context(), folderID, songID)
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
@@ -202,9 +175,7 @@ func (s *Server) removeFavorite(w http.ResponseWriter, r *http.Request) {
 	// The whole browse block, not the row: the count beside the search box is
 	// part of it and would otherwise go on claiming the song is still there.
 	s.browse(w, r)
-	if name != "" {
-		withToast(w, toastInfo, langOf(r).T("Removed from %s", name))
-	}
+	say(w, said)
 }
 
 // deleteFolder removes a folder, when the server was started with that enabled.
@@ -226,48 +197,36 @@ func (s *Server) deleteFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	songID := atoiDefault(r.FormValue("song"), 0)
-	name := s.folderName(r, folderID)
 
-	if err := s.favs.DeleteFolder(r.Context(), folderID); err != nil {
-		if !errors.Is(err, favorites.ErrLastFolder) {
-			s.logger.Error("deleting folder", "folder", folderID, "error", err)
-		}
+	said, err := s.steps(r).DeleteFolder(r.Context(), folderID)
+	if err != nil {
 		s.renderSheet(w, r, songID, errorText(langOf(r), err))
 		return
 	}
 	s.renderSheet(w, r, songID, "")
-	withToast(w, toastInfo, langOf(r).T("Deleted %s", name))
+	say(w, said)
 }
 
 // renderSheet writes the picker plus an out-of-band refresh of the row's star,
 // so the list behind the sheet stays current without being re-rendered.
 func (s *Server) renderSheet(w http.ResponseWriter, r *http.Request, songID int, errMsg string) {
-	data := sheetData{
-		SongID:      songID,
-		Err:         errMsg,
-		AllowDelete: s.allowFolderDelete,
-		Multi:       sheetMulti(r),
-	}
-
-	folders, err := s.favs.Folders(r.Context())
+	picker, err := s.steps(r).FolderPicker(r.Context(), songID)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	data.Folders = folders
-
-	if data.In, err = s.favs.FoldersForSong(r.Context(), songID); err != nil {
-		s.fail(w, r, err)
-		return
+	data := sheetData{
+		SongID: songID, Title: picker.Title, Artist: picker.Artist,
+		In:          map[int]bool{},
+		Err:         errMsg,
+		AllowDelete: picker.AllowDelete,
+		Multi:       sheetMulti(r),
 	}
-
-	if s.cat() != nil {
-		if song, err := s.cat().Song(r.Context(), songID); err == nil {
-			data.Title, data.Artist = song.Title, song.Artist
+	for _, f := range picker.Folders {
+		data.Folders = append(data.Folders, f.Folder)
+		if f.In {
+			data.In[f.ID] = true
 		}
-	}
-	if data.Title == "" {
-		data.Title = langOf(r).T("Song %s", strconv.Itoa(songID))
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -276,7 +235,7 @@ func (s *Server) renderSheet(w http.ResponseWriter, r *http.Request, songID int,
 		return
 	}
 	if err := s.templates(langOf(r)).ExecuteTemplate(w, "_star", starData{
-		ID: songID, On: len(data.In) > 0, OOB: true,
+		ID: songID, On: picker.Favorite, OOB: true,
 	}); err != nil {
 		s.logger.Error("rendering star", "error", err)
 	}
@@ -285,13 +244,8 @@ func (s *Server) renderSheet(w http.ResponseWriter, r *http.Request, songID int,
 // starOOB refreshes one row's star behind the sheet, for the responses that
 // close the sheet instead of re-rendering it and so cannot carry it along.
 func (s *Server) starOOB(w http.ResponseWriter, r *http.Request, songID int) {
-	in, err := s.favs.FoldersForSong(r.Context(), songID)
-	if err != nil {
-		s.logger.Error("reading folders for song", "song", songID, "error", err)
-		return
-	}
 	if err := s.templates(langOf(r)).ExecuteTemplate(w, "_star", starData{
-		ID: songID, On: len(in) > 0, OOB: true,
+		ID: songID, On: s.steps(r).IsFavorite(r.Context(), songID), OOB: true,
 	}); err != nil {
 		s.logger.Error("rendering star", "error", err)
 	}
@@ -300,13 +254,3 @@ func (s *Server) starOOB(w http.ResponseWriter, r *http.Request, songID int) {
 // sheetMulti reports whether the picker should stay open. Read from the request
 // rather than remembered, so every fresh opening starts in the one-tap way.
 func sheetMulti(r *http.Request) bool { return r.FormValue("multi") == "1" }
-
-// folderName is for wording a message, so a lookup failure is not worth
-// reporting — the caller falls back to saying nothing.
-func (s *Server) folderName(r *http.Request, id int) string {
-	f, err := s.favs.Folder(r.Context(), id)
-	if err != nil {
-		return ""
-	}
-	return f.Name
-}

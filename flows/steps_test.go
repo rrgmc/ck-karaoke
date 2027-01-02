@@ -297,3 +297,53 @@ func TestNudgeMovesOneStep(t *testing.T) {
 	_, err = f.Nudge(t.Context(), "bass", 1, 1)
 	assert.Error(t, err)
 }
+
+func TestFilingASongInAFolder(t *testing.T) {
+	f, _ := steps(t)
+	ctx := t.Context()
+	folder, said, err := f.CreateFolder(ctx, "  Party ")
+	require.NoError(t, err)
+	assert.Equal(t, "Party", folder.Name)
+	assert.Equal(t, "Created Party", said.Text)
+	_, _, err = f.CreateFolder(ctx, "party")
+	assert.Equal(t, flows.CodeFolderDuplicate, codeOf(t, err))
+
+	said, err = f.ToggleFavorite(ctx, folder.ID, 90001)
+	require.NoError(t, err)
+	assert.Equal(t, flows.Said{Tone: flows.ToneGood, Text: "Added to Party"}, said)
+	assert.True(t, f.IsFavorite(ctx, 90001))
+
+	p, err := f.FolderPicker(ctx, 90001)
+	require.NoError(t, err)
+	assert.Equal(t, "ANCHORS IN MY COFFEE", p.Title)
+	assert.True(t, p.Favorite)
+	assert.False(t, p.AllowDelete)
+	for _, row := range p.Folders {
+		assert.Equal(t, row.ID == folder.ID, row.In, row.Name)
+	}
+	p, err = f.FolderPicker(ctx, 77)
+	require.NoError(t, err)
+	assert.Equal(t, "Song 77", p.Title)
+
+	said, err = f.RenameFolder(ctx, folder.ID, "Night")
+	require.NoError(t, err)
+	assert.Equal(t, "Renamed to Night", said.Text)
+	said, err = f.RemoveFavorite(ctx, folder.ID, 90001)
+	require.NoError(t, err)
+	assert.Equal(t, "Removed from Night", said.Text)
+	assert.False(t, f.IsFavorite(ctx, 90001))
+}
+
+func TestDeletingAFolderNeedsTheSetting(t *testing.T) {
+	f, _ := steps(t)
+	ctx := t.Context()
+	folder, _, err := f.CreateFolder(ctx, "Party")
+	require.NoError(t, err)
+	_, err = f.DeleteFolder(ctx, folder.ID)
+	assert.Equal(t, flows.CodeUnsupported, codeOf(t, err))
+
+	f.AllowFolderDelete = true
+	said, err := f.DeleteFolder(ctx, folder.ID)
+	require.NoError(t, err)
+	assert.Equal(t, "Deleted Party", said.Text)
+}
