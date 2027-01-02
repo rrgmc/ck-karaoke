@@ -54,8 +54,8 @@ abstract class SessionSteps internal constructor() {
     }
 
     /** `words` are the texts of the app in the session's language. */
-    fun words(): Words =
-        (callNow("words", JSONObject()) as JSONObject?)?.let(::Words) ?: Words()
+    fun words(): WordTable =
+        (callNow("words", JSONObject()) as JSONObject?)?.let(::WordTable) ?: WordTable()
 
     /** `preferences` is what the person chose in the app. */
     fun preferences(): Preferences =
@@ -185,8 +185,8 @@ abstract class SessionSteps internal constructor() {
         Now(call("nudge", JSONObject().put("control", control.raw).put("direction", direction).put("mic", mic)) as JSONObject)
 
     /** `folderPicker` reads the folders that a song can be filed in. */
-    suspend fun folderPicker(songId: Int): Picker =
-        Picker(call("folderPicker", JSONObject().put("songID", songId)) as JSONObject)
+    suspend fun folderPicker(songId: Int): FolderChoices =
+        FolderChoices(call("folderPicker", JSONObject().put("songID", songId)) as JSONObject)
 
     /** `toggleFavorite` files a song into a folder, or takes it out. */
     suspend fun toggleFavorite(folderId: Int, songId: Int): Filed =
@@ -296,8 +296,8 @@ abstract class SessionSteps internal constructor() {
     }
 
     /** `settings` is what the Settings screen shows, without `preferences`. */
-    suspend fun settings(): Settings =
-        Settings(call("settings", JSONObject()) as JSONObject)
+    suspend fun settings(): SettingsState =
+        SettingsState(call("settings", JSONObject()) as JSONObject)
 
     /**
      * `saveName` keeps the name that the unit shows beside songs queued here, and answers with it as it is
@@ -332,5 +332,5 @@ abstract class SessionSteps internal constructor() {
  * `wordsFor` gives the words in the first of the device's languages that the app has, or in English. It is
  * for a screen that is drawn before the session opens.
  */
-fun wordsFor(languages: List<String>): Words =
-    (callFree("wordsFor", JSONObject().put("languages", JSONArray(languages))) as JSONObject?)?.let(::Words) ?: Words()
+fun wordsFor(languages: List<String>): WordTable =
+    (callFree("wordsFor", JSONObject().put("languages", JSONArray(languages))) as JSONObject?)?.let(::WordTable) ?: WordTable()

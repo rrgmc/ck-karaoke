@@ -37,8 +37,8 @@ extension Session {
     }
 
     /// `words` are the texts of the app in the session's language.
-    public func words() -> Words {
-        return callNow("words", NoValues()) ?? Words()
+    public func words() -> WordTable {
+        return callNow("words", NoValues()) ?? WordTable()
     }
 
     /// `preferences` is what the person chose in the app.
@@ -193,7 +193,7 @@ extension Session {
     }
 
     /// `folderPicker` reads the folders that a song can be filed in.
-    public func folderPicker(songID: Int) async throws(SessionError) -> Picker {
+    public func folderPicker(songID: Int) async throws(SessionError) -> FolderChoices {
         struct Values: Encodable, Sendable {
             let songID: Int
         }
@@ -374,7 +374,7 @@ extension Session {
     }
 
     /// `settings` is what the Settings screen shows, without `preferences`.
-    public func settings() async throws(SessionError) -> Settings {
+    public func settings() async throws(SessionError) -> SettingsState {
         return try await call("settings", NoValues())
     }
 
@@ -416,10 +416,10 @@ extension Session {
 
     /// `wordsFor` gives the words in the first of the device's languages that the app has, or in English. It
     /// is for a screen that is drawn before the session opens.
-    public static func wordsFor(languages: [String]) -> Words {
+    public static func wordsFor(languages: [String]) -> WordTable {
         struct Values: Encodable, Sendable {
             let languages: [String]
         }
-        return callNow("wordsFor", Values(languages: languages)) ?? Words()
+        return callNow("wordsFor", Values(languages: languages)) ?? WordTable()
     }
 }

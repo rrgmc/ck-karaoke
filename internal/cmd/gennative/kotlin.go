@@ -11,6 +11,17 @@ const (
 	kotlinFolder = android + "/main/kotlin/com/rrgmc/ckkaraoke/core"
 )
 
+// kotlinWords cannot be a name without quotes around it.
+var kotlinWords = strings.Fields(`as break class continue do else false for fun if in interface is null object package
+	return super this throw true try typealias typeof val var when while`)
+
+func kotlinQuoted(name string) string {
+	if slices.Contains(kotlinWords, name) {
+		return "`" + name + "`"
+	}
+	return name
+}
+
 func kotlinName(json string) string { return camel(json, "Id") }
 
 func kotlinEntry(value string) string { return strings.ToUpper(strings.Join(splitWords(value), "_")) }
@@ -185,17 +196,17 @@ func kotlinRecord(b *strings.Builder, t *apiType, names map[string]string) {
 	fmt.Fprintf(b, "@Immutable\ndata class %s(\n", t.name)
 	for _, f := range t.fields {
 		kotlinDoc(b, "    ", f.doc, names)
-		fmt.Fprintf(b, "    val %s: %s = %s,\n", kotlinName(f.json), kotlinType(f.typ), kotlinEmpty(f.typ))
+		fmt.Fprintf(b, "    val %s: %s = %s,\n", kotlinQuoted(kotlinName(f.json)), kotlinType(f.typ), kotlinEmpty(f.typ))
 	}
 	b.WriteString(") {\n    internal constructor(json: JSONObject) : this(\n")
 	for _, f := range t.fields {
-		fmt.Fprintf(b, "        %s = %s,\n", kotlinName(f.json), kotlinRead(f.typ, "json", fmt.Sprintf("%q", f.json)))
+		fmt.Fprintf(b, "        %s = %s,\n", kotlinQuoted(kotlinName(f.json)), kotlinRead(f.typ, "json", fmt.Sprintf("%q", f.json)))
 	}
 	b.WriteString("    )\n")
 	if t.sent {
 		b.WriteString("\n    internal fun toJson(): JSONObject = JSONObject()\n")
 		for _, f := range t.fields {
-			fmt.Fprintf(b, "        .put(%q, %s)\n", f.json, kotlinWrite(f.typ, kotlinName(f.json)))
+			fmt.Fprintf(b, "        .put(%q, %s)\n", f.json, kotlinWrite(f.typ, kotlinQuoted(kotlinName(f.json))))
 		}
 	}
 	b.WriteString("}\n")
@@ -245,7 +256,7 @@ func kotlinStep(b *strings.Builder, indent string, s apiStep, names map[string]s
 	var params []string
 	values := "JSONObject()"
 	for _, v := range s.values {
-		name := kotlinName(v.json)
+		name := kotlinQuoted(kotlinName(v.json))
 		param := name + ": " + kotlinType(v.typ)
 		if slices.Contains(optional, v.json) {
 			param += " = " + kotlinEmpty(v.typ)

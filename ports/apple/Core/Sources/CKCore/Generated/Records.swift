@@ -568,7 +568,7 @@ public enum Code: RawRepresentable, Codable, Hashable, Sendable {
     /// ends a wait that the app gave up.
     case badInput
     case unknownStep
-    case internal
+    case `internal`
     case canceled
     /// Nothing was said: an empty text in Go.
     case unset
@@ -895,12 +895,12 @@ public struct Filed: Codable, Hashable, Sendable {
     /// `folder` is the one that was made or renamed, and zero otherwise.
     public var folder: FavoritesFolder
     /// `picker` is the folder picker as it is now, for a change that named a song.
-    public var picker: Picker?
+    public var picker: FolderChoices?
 
     public init(
         said: Said = Said(),
         folder: FavoritesFolder = FavoritesFolder(),
-        picker: Picker? = nil
+        picker: FolderChoices? = nil
     ) {
         self.said = said
         self.folder = folder
@@ -938,6 +938,53 @@ public struct Folder: Codable, Hashable, Sendable {
         case name
         case songs
         case countText = "count_text"
+    }
+}
+
+/// `FolderChoices` is what the folder picker of one song shows.
+public struct FolderChoices: Codable, Hashable, Sendable {
+    public var songID: Int
+    public var title: String
+    public var artist: String
+    public var folders: [PickerFolder]
+    /// `favorite` reports whether the song is in any of them.
+    public var favorite: Bool
+    /// `allowDelete` offers to delete folders.
+    public var allowDelete: Bool
+
+    public init(
+        songID: Int = 0,
+        title: String = "",
+        artist: String = "",
+        folders: [PickerFolder] = [],
+        favorite: Bool = false,
+        allowDelete: Bool = false
+    ) {
+        self.songID = songID
+        self.title = title
+        self.artist = artist
+        self.folders = folders
+        self.favorite = favorite
+        self.allowDelete = allowDelete
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case songID = "song_id"
+        case title
+        case artist
+        case folders
+        case favorite
+        case allowDelete = "allow_delete"
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        songID = try values.decode(Int.self, forKey: .songID)
+        title = try values.decode(String.self, forKey: .title)
+        artist = try values.decode(String.self, forKey: .artist)
+        folders = try values.decodeIfPresent([PickerFolder].self, forKey: .folders) ?? []
+        favorite = try values.decode(Bool.self, forKey: .favorite)
+        allowDelete = try values.decode(Bool.self, forKey: .allowDelete)
     }
 }
 
@@ -1384,53 +1431,6 @@ public struct Now: Codable, Hashable, Sendable {
     }
 }
 
-/// Picker is what the folder picker of one song shows.
-public struct Picker: Codable, Hashable, Sendable {
-    public var songID: Int
-    public var title: String
-    public var artist: String
-    public var folders: [PickerFolder]
-    /// `favorite` reports whether the song is in any of them.
-    public var favorite: Bool
-    /// `allowDelete` offers to delete folders.
-    public var allowDelete: Bool
-
-    public init(
-        songID: Int = 0,
-        title: String = "",
-        artist: String = "",
-        folders: [PickerFolder] = [],
-        favorite: Bool = false,
-        allowDelete: Bool = false
-    ) {
-        self.songID = songID
-        self.title = title
-        self.artist = artist
-        self.folders = folders
-        self.favorite = favorite
-        self.allowDelete = allowDelete
-    }
-
-    enum CodingKeys: String, CodingKey {
-        case songID = "song_id"
-        case title
-        case artist
-        case folders
-        case favorite
-        case allowDelete = "allow_delete"
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let values = try decoder.container(keyedBy: CodingKeys.self)
-        songID = try values.decode(Int.self, forKey: .songID)
-        title = try values.decode(String.self, forKey: .title)
-        artist = try values.decode(String.self, forKey: .artist)
-        folders = try values.decodeIfPresent([PickerFolder].self, forKey: .folders) ?? []
-        favorite = try values.decode(Bool.self, forKey: .favorite)
-        allowDelete = try values.decode(Bool.self, forKey: .allowDelete)
-    }
-}
-
 /// PickerFolder is one folder of the picker.
 public struct PickerFolder: Codable, Hashable, Sendable {
     public var id: Int
@@ -1828,7 +1828,7 @@ public struct Said: Codable, Hashable, Sendable {
     }
 }
 
-/// Error is a failure as an app gets it: a code to act on and the sentence to show.
+/// `SessionError` is a failure as an app gets it: a code to act on and the sentence to show.
 public struct SessionError: Error, Codable, Hashable, Sendable {
     public var code: Code
     public var said: String
@@ -1847,7 +1847,7 @@ public struct SessionError: Error, Codable, Hashable, Sendable {
     }
 }
 
-/// Options says which app to open, and what only the platform knows.
+/// `SessionOptions` says which app to open, and what only the platform knows.
 public struct SessionOptions: Codable, Hashable, Sendable {
     /// `backend` is BackendUnit, the default, or BackendQueue. It is fixed when an app is built, and never
     /// the person's choice.
@@ -1946,8 +1946,8 @@ public struct SessionOptions: Codable, Hashable, Sendable {
     }
 }
 
-/// Settings is what the Settings screen shows, apart from the queue manager's part, which is Access.
-public struct Settings: Codable, Hashable, Sendable {
+/// `SettingsState` is what the Settings screen shows, apart from the queue manager's part, which is Access.
+public struct SettingsState: Codable, Hashable, Sendable {
     /// `hasName` offers the name the unit shows beside songs queued from here. Only the unit has one.
     public var hasName: Bool
     public var name: String
@@ -2399,7 +2399,7 @@ public struct WaitingSong: Codable, Hashable, Sendable {
 /// `words` is every text of the app in one language, by its English text. A text with values in it is a fmt
 /// format string. The steps answer with such sentences complete, so a screen needs only the plain ones from
 /// here.
-public struct Words: Codable, Hashable, Sendable {
+public struct WordTable: Codable, Hashable, Sendable {
     public var language: String
     public var words: [String: String]
 

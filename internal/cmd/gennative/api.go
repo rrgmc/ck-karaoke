@@ -42,10 +42,13 @@ var notSteps = map[string]string{
 var freeFunctions = []string{"WordsFor"}
 
 // renamed are the types with a name that says too little in an app, or that
-// Swift or Kotlin has already.
+// Swift, Kotlin or the app itself has already.
 var renamed = map[string]string{
 	sessionPackage + ".Options": "SessionOptions",
+	flowsPackage + ".Settings":  "SettingsState",
+	sessionPackage + ".Words":   "WordTable",
 	flowsPackage + ".Error":     "SessionError",
+	flowsPackage + ".Picker":    "FolderChoices",
 }
 
 // optional are the values that many calls leave out.
@@ -485,6 +488,7 @@ func nameOf(obj *types.TypeName) string {
 
 func (r *reader) finish() error {
 	names := map[string]bool{}
+	used := 0
 	for key, t := range r.types {
 		if t.kind == union {
 			// Its cases say it.
@@ -498,11 +502,17 @@ func (r *reader) finish() error {
 		if key == sessionPackage+".Kind" {
 			continue
 		}
+		if _, ok := renamed[key]; ok {
+			used++
+		}
 		if names[t.name] {
 			return fmt.Errorf("two types are called %s", t.name)
 		}
 		names[t.name] = true
 		r.out.types = append(r.out.types, t)
+	}
+	if used != len(renamed) {
+		return errors.New("renamed has a type that no app sees")
 	}
 	slices.SortFunc(r.out.types, func(a, b *apiType) int { return strings.Compare(a.name, b.name) })
 	return r.kinds()
@@ -736,6 +746,9 @@ func (a *api) typeNames(caseName func(string) string) map[string]string {
 	names := a.docNames(caseName)
 	for _, t := range a.types {
 		delete(names, t.name)
+	}
+	for path, name := range renamed {
+		names[path[strings.LastIndex(path, ".")+1:]] = name
 	}
 	return names
 }

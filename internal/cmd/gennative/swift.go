@@ -9,7 +9,10 @@ import (
 const swiftFolder = apple + "/Core/Sources/CKCore/Generated"
 
 // swiftWords cannot be a name without quotes around it.
-var swiftWords = []string{"repeat", "default", "in", "is", "case", "switch", "return", "self", "init"}
+var swiftWords = strings.Fields(`as associatedtype break case catch class continue default defer deinit do else enum
+	extension fallthrough false fileprivate for func guard if import in init inout internal is let nil operator
+	private protocol public repeat rethrows return self static struct subscript super switch throw throws true try
+	typealias var where while`)
 
 func swiftName(json string) string { return camel(json, "ID") }
 

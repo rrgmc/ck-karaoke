@@ -515,12 +515,12 @@ data class Filed(
     /** `folder` is the one that was made or renamed, and zero otherwise. */
     val folder: FavoritesFolder = FavoritesFolder(),
     /** `picker` is the folder picker as it is now, for a change that named a song. */
-    val picker: Picker? = null,
+    val picker: FolderChoices? = null,
 ) {
     internal constructor(json: JSONObject) : this(
         said = Said(json.getJSONObject("said")),
         folder = FavoritesFolder(json.getJSONObject("folder")),
-        picker = if (json.isNull("picker")) null else Picker(json.getJSONObject("picker")),
+        picker = if (json.isNull("picker")) null else FolderChoices(json.getJSONObject("picker")),
     )
 }
 
@@ -537,6 +537,28 @@ data class Folder(
         name = json.getString("name"),
         songs = json.getInt("songs"),
         countText = json.getString("count_text"),
+    )
+}
+
+/** `FolderChoices` is what the folder picker of one song shows. */
+@Immutable
+data class FolderChoices(
+    val songId: Int = 0,
+    val title: String = "",
+    val artist: String = "",
+    val folders: List<PickerFolder> = emptyList(),
+    /** `favorite` reports whether the song is in any of them. */
+    val favorite: Boolean = false,
+    /** `allowDelete` offers to delete folders. */
+    val allowDelete: Boolean = false,
+) {
+    internal constructor(json: JSONObject) : this(
+        songId = json.getInt("song_id"),
+        title = json.getString("title"),
+        artist = json.getString("artist"),
+        folders = json.list("folders") { PickerFolder(getJSONObject(it)) },
+        favorite = json.getBoolean("favorite"),
+        allowDelete = json.getBoolean("allow_delete"),
     )
 }
 
@@ -793,28 +815,6 @@ data class Now(
     )
 }
 
-/** Picker is what the folder picker of one song shows. */
-@Immutable
-data class Picker(
-    val songId: Int = 0,
-    val title: String = "",
-    val artist: String = "",
-    val folders: List<PickerFolder> = emptyList(),
-    /** `favorite` reports whether the song is in any of them. */
-    val favorite: Boolean = false,
-    /** `allowDelete` offers to delete folders. */
-    val allowDelete: Boolean = false,
-) {
-    internal constructor(json: JSONObject) : this(
-        songId = json.getInt("song_id"),
-        title = json.getString("title"),
-        artist = json.getString("artist"),
-        folders = json.list("folders") { PickerFolder(getJSONObject(it)) },
-        favorite = json.getBoolean("favorite"),
-        allowDelete = json.getBoolean("allow_delete"),
-    )
-}
-
 /** PickerFolder is one folder of the picker. */
 @Immutable
 data class PickerFolder(
@@ -822,13 +822,13 @@ data class PickerFolder(
     val name: String = "",
     val songs: Int = 0,
     /** `in` reports whether the song is filed in it, so a tap files it or takes it out. */
-    val in: Boolean = false,
+    val `in`: Boolean = false,
 ) {
     internal constructor(json: JSONObject) : this(
         id = json.getInt("id"),
         name = json.getString("name"),
         songs = json.getInt("songs"),
-        in = json.getBoolean("in"),
+        `in` = json.getBoolean("in"),
     )
 }
 
@@ -1061,7 +1061,7 @@ data class Said(
     )
 }
 
-/** Error is a failure as an app gets it: a code to act on and the sentence to show. */
+/** `SessionError` is a failure as an app gets it: a code to act on and the sentence to show. */
 @Immutable
 data class SessionError(
     val code: Code = Code.UNSET,
@@ -1073,7 +1073,7 @@ data class SessionError(
     )
 }
 
-/** Options says which app to open, and what only the platform knows. */
+/** `SessionOptions` says which app to open, and what only the platform knows. */
 @Immutable
 data class SessionOptions(
     /**
@@ -1155,9 +1155,9 @@ data class SessionOptions(
         .put("time_zone_offset", timeZoneOffset)
 }
 
-/** Settings is what the Settings screen shows, apart from the queue manager's part, which is Access. */
+/** `SettingsState` is what the Settings screen shows, apart from the queue manager's part, which is Access. */
 @Immutable
-data class Settings(
+data class SettingsState(
     /** `hasName` offers the name the unit shows beside songs queued from here. Only the unit has one. */
     val hasName: Boolean = false,
     val name: String = "",
@@ -1469,7 +1469,7 @@ data class WaitingSong(
  * here.
  */
 @Immutable
-data class Words(
+data class WordTable(
     val language: String = "",
     val words: Map<String, String> = emptyMap(),
 ) {
