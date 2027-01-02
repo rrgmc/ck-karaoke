@@ -3,8 +3,8 @@
 CK Karaoke and CK Queue Remote with SwiftUI screens, for iOS 17 and macOS 14 or
 newer. Both come from the same sources. **They are trial apps**: their names and
 IDs are their own, so they install beside the released apps and never open their
-data. On iOS they open to the first start, and then to the songs and the artists;
-*Now*, *Queue*, *Favorites* and *Settings* are empty places so far. On macOS they
+data. On iOS they open to the first start, and then to the songs, the artists,
+*Now* and *Queue*; *Favorites* and *Settings* are empty places so far. On macOS they
 have the gallery of their shared pieces alone.
 
 The plan is in [docs/plans/native-apps.md](../../docs/plans/native-apps.md).
@@ -54,8 +54,17 @@ which shows the sentence of a failure, or `attempt`, which returns it.
   does, and `Favorites/SongFavorites.swift` the star. A list never knows them.
 - **`app.gap` is what to say while no machine answers.** It waits five seconds,
   because an app that comes back to the screen is offline for one.
-- **The app closes the connection when it leaves the screen**, and opens it again
-  when it returns. `RootView` does both.
+- **The app closes the connection after it leaves the screen**, and opens it again
+  when it returns. `Leaving` holds it for about 25 seconds, as long as iOS lets the
+  app run, so a look at another app costs nothing. It closes before iOS freezes the
+  app, and when the person ends the app.
+- **The answer to a press stands on its row.** `ControlModel` has the presses on
+  songs and on the queue as `RowPresses`, by the ID of the song or of the entry.
+- **The queue on the screen stands still while a song moves.** A unit takes songs
+  out and adds them back, and tells each step. `ControlModel` shows the new order
+  when the machine has answered, and then what it tells.
+- **The player shows only what the machine tells.** A press on the key or a volume
+  changes nothing on the screen until the next update.
 
 ## Starting an app for a test
 
@@ -86,6 +95,7 @@ ports/apple/core.sh --test         # the tests of the Go core from Swift, on thi
 ports/apple/test.sh                # the unit tests, on a simulator
 ports/apple/test.sh --mac          # the same on this Mac, without those of the long list
 ports/apple/test.sh --all          # and the tests that use the app, and open every page of the gallery
+                                   # It starts the small karaoke unit of internal/cmd/fakeunit for them
 ```
 
 Everything that they make is in `ports/apple/build`, `ports/apple/Generated`,

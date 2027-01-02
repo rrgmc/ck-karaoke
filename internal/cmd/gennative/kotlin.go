@@ -285,6 +285,8 @@ func kotlinStep(b *strings.Builder, indent string, s apiStep, names map[string]s
 	case named:
 		// It fails only once the session is closed.
 		fmt.Fprintf(b, "(%s as JSONObject?)?.let(::%s) ?: %s\n", call, s.result.item.name, kotlinEmpty(*s.result))
+	case s.atOnce():
+		fmt.Fprintf(b, "%s as %s? ?: %s\n", call, kotlinType(*s.result), kotlinEmpty(*s.result))
 	default:
 		fmt.Fprintf(b, "%s as %s\n", call, kotlinType(*s.result))
 	}

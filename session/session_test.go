@@ -185,6 +185,8 @@ func TestQueueASongInTheDemo(t *testing.T) {
 	queue, err := s.EntryAction(t.Context(), "remove", u.Queue.Entries[2].EntryID)
 	require.NoError(t, err)
 	assert.Equal(t, 2, queue.Total)
+	assert.Equal(t, "https://www.youtube.com/results?search_query=Copper+Lake+-+Harbor",
+		s.YouTubeLink("Copper Lake", "Harbor"))
 
 	now, err := s.Nudge(t.Context(), "key", 1, 0)
 	require.NoError(t, err)

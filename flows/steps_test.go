@@ -211,6 +211,7 @@ func TestQueueingASongSaysWhatHappened(t *testing.T) {
 	assert.False(t, done.Acknowledged)
 	assert.Equal(t, "sent", done.Label)
 	assert.Equal(t, flows.Said{Tone: flows.ToneInfo, Text: "Now playing: Song 77 (not acknowledged)"}, done.Said)
+	assert.NoError(t, f.EntryAction(t.Context(), "remove", first))
 
 	f.Backend = failing{Machine: m, err: flows.ErrRequestsClosed}
 	_, err = f.SongAction(t.Context(), "request", first)

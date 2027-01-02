@@ -191,6 +191,16 @@ var steps = map[string]step{
 		}
 		return nil, s.KeepPlace(ctx, v.Request, v.Row)
 	},
+	"youTubeLink": func(_ context.Context, s *session.Session, values []byte) (any, error) {
+		var v struct {
+			Artist string `json:"artist"`
+			Title  string `json:"title"`
+		}
+		if err := read(values, &v); err != nil {
+			return nil, err
+		}
+		return s.YouTubeLink(v.Artist, v.Title), nil
+	},
 	"songAction": func(ctx context.Context, s *session.Session, values []byte) (any, error) {
 		var v struct {
 			Action session.SongAction `json:"action"`

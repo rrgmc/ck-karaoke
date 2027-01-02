@@ -143,6 +143,7 @@ var portuguese = map[string]string{
 	"playing":               "tocando",
 	"removed":               "removida",
 	"done":                  "feito",
+	"failed":                "falhou",
 	"sent":                  "enviado",
 	"Queued: %s":            "Na fila: %s",
 	"Playing next: %s":      "Toca em seguida: %s",

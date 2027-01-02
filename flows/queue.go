@@ -233,10 +233,17 @@ func (f Flows) songActionText(action, title string) (label, said string) {
 }
 
 // EntryAction moves one queue entry ("up", "down") or removes it ("remove").
+//
+// A missing echo is not a failure: the queue shows soon what became of it.
 func (f Flows) EntryAction(ctx context.Context, action, entryID string) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), entryTimeout)
 	defer cancel()
-	return f.fail(f.Backend.EntryAction(ctx, action, entryID))
+	err := f.Backend.EntryAction(ctx, action, entryID)
+	if errors.Is(err, ErrNotAcknowledged) {
+		f.log().Debug("no echo for queue command", "action", action, "entry", entryID, "error", err)
+		return nil
+	}
+	return f.fail(err)
 }
 
 // Refresher asks the machine for its queue in the background. The answer

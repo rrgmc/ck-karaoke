@@ -157,9 +157,14 @@ final class AppModel {
         overdue = nil
     }
 
+    /// Keeps the place in each list, for an app that is opened anew.
+    func keepPlaces() async {
+        await screens.songs.keepPlace(self)
+    }
+
     /// Does what has to be done before the system may freeze the app. Call `leave` first.
     func finishLeaving() async {
-        await screens.songs.keepPlace(self)
+        await keepPlaces()
         try? await session?.waitSuspended()
     }
 
