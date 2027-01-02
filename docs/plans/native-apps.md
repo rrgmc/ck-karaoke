@@ -176,14 +176,26 @@ a process of its own. Coming back then costs a new connection, which took 0.2 se
 and video about the service go away too. The session must close before Android freezes the app, or the
 unit keeps a place for a phone that has gone.
 
-## How the work reaches `master`
+## The branch `native-apps`
 
-- **Each piece goes to `master` in a small pull request.** KaraokeMachine used a long-lived branch. Here
-  the new projects are in folders of their own, and no release builds them before milestone 11.
+**All milestones are merged into the branch `native-apps`, and not into `master`.** KaraokeMachine worked
+the same way. `master` stays ready for a release of the web-based apps at any time.
+
+- `native-apps` starts from `master`, with this plan as its first commit.
+- Each piece of work has its own worktree, made from `origin/native-apps`, and a pull request with
+  `--base native-apps`.
+- **Merge a pull request only after its check `CI passed` is green.** GitHub protects `master` only, so
+  auto-merge does not wait for the check on this branch.
+- **Merge `master` into `native-apps`** before each milestone, and after each change to `webui` or
+  `server` there. Milestone 1 moves that code, so a late merge means conflicts.
+- Fixes to the released apps go to `master` as always, and reach `native-apps` with that merge.
 - `flows` changes code that is released. Its pull requests only move code, and the tests of the web
   pages must pass unchanged.
 - **CI gets a component for each new folder**, with its path rules, in the pull request that adds the folder.
+- At the end of each milestone, run the CI workflow by hand on `native-apps`, so that every platform is tested.
 - Changelog fragments wait for milestone 11.
+- **Nothing goes to `master` before milestone 11.** Then one pull request brings everything, with the
+  label `ci:full` and a merge commit. A rebase would replay the merges from `master`.
 
 ## Milestones
 
@@ -192,7 +204,8 @@ command that changes stored state on the unit still needs the owner's yes.
 
 ### 0. The decision
 
-- [ ] This plan, and the [choices to confirm](#choices-to-confirm).
+- [x] The branch `native-apps`, with this plan.
+- [ ] The [choices to confirm](#choices-to-confirm).
 - [ ] `docs/ARCHITECTURE.md` and `CLAUDE.md`: native screens over the Go core, and who assembles what.
 
 ### 1. `flows` and `session`
@@ -294,7 +307,9 @@ nothing is converted.
 - [ ] Documents: README in both languages, site, `BUILDING.md`, `ARCHITECTURE.md`, the privacy policy
       (it mentions the server inside the app), the store texts and pictures, the French declaration, and
       the port table in `CLAUDE.md`.
-- [ ] The owner's full test, then a normal release. Add the lessons to the shared guides, and delete this plan.
+- [ ] The owner's full test, with packages built from `native-apps`.
+- [ ] Add the lessons to the shared guides, and delete this plan.
+- [ ] One pull request from `native-apps` into `master`, then a normal release.
 
 **What the update takes away**, which the release notes must say first:
 
@@ -305,7 +320,8 @@ nothing is converted.
 
 | Risk | What is done about it |
 |---|---|
-| `flows` breaks the released web app | It comes first, in pull requests that only move code, with the page tests unchanged |
+| `flows` breaks the web app of Windows and Linux | It comes first, in pull requests that only move code, with the page tests unchanged |
+| `native-apps` and `master` drift apart | `master` is merged in before each milestone and after each change to the same code |
 | The iPad is too slow, or a control is missing on iPadOS 17 | A bare app runs there in milestone 2, and each iOS milestone ends there |
 | An app that Android freezes keeps its place on the unit | The session closes after five seconds, and milestone 8 checks it on a real unit |
 | The Go library behaves differently inside an Android app than as a process | The Kotlin test in milestone 2 comes before any Android screen |
@@ -317,6 +333,5 @@ nothing is converted.
    permission question and Google Play's form.
 2. **The web wrappers for phones are deleted at the switch.** KaraokeMachine kept its own, to build by
    hand. Here the web app still runs in Wails and in the debug server, and git keeps the old code.
-3. **Pull requests go straight to `master`**, without a long-lived branch.
-4. **The App Store waits for the native app.** Nothing was sent to Apple yet, and its pictures and
+3. **The App Store waits for the native app.** Nothing was sent to Apple yet, and its pictures and
    texts would change.
