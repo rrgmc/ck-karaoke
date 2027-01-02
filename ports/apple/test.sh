@@ -57,7 +57,7 @@ else
     [ "$was_off" = 0 ] || trap 'xcrun simctl shutdown "$id" 2> /dev/null || true' EXIT
 fi
 # The tests of the connection talk to a small karaoke unit on this computer, which a simulator reaches as its own.
-if [ -n "$unit" ]; then
+if [ -n "$unit" ] && [ "$mac" = 0 ]; then
     go build -o build/fakeunit ../../internal/cmd/fakeunit
     build/fakeunit -port "${unit#*:}" 2> build/fakeunit.log &
     unit_process=$!
