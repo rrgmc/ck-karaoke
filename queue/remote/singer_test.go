@@ -114,7 +114,6 @@ func TestReadingWhileTheSingerIsNamedLosesNoSeat(t *testing.T) {
 // A file that cannot be written, or that is damaged, costs the seat at the next
 // start, and nothing before.
 func TestASingerFileThatCannotBeUsed(t *testing.T) {
-	srv := kmapitest.New(t, kmapi.Request, "")
 	// A folder can neither be read nor replaced as a file.
 	folder := filepath.Join(t.TempDir(), "singer.json")
 	require.NoError(t, os.MkdirAll(filepath.Join(folder, "inside"), 0o700))
@@ -122,6 +121,7 @@ func TestASingerFileThatCannotBeUsed(t *testing.T) {
 	require.NoError(t, os.WriteFile(damaged, []byte("{"), 0o600))
 
 	for _, path := range []string{folder, damaged} {
+		srv := kmapitest.New(t, kmapi.Request, "")
 		b := startSinger(t, srv.URL, path)
 		require.NoError(t, b.SetName(t.Context(), "Ana"))
 		require.NoError(t, b.SongAction(t.Context(), "request", "3656"))
