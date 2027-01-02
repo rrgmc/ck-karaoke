@@ -344,10 +344,12 @@ func TestTheSongListArrivesWithProgress(t *testing.T) {
 		return u.Kind == session.KindSongList && u.SongList.Percent == 50
 	})
 	assert.True(t, u.SongList.Downloading)
+	assert.Equal(t, "Downloading the song list from the karaoke device…", u.SongList.Text)
 	close(halfway)
 	u = until(t, s, func(u session.Update) bool { return u.Kind == session.KindSongList && u.SongList.Ready })
 	assert.Equal(t, 40, u.SongList.Songs)
 	assert.False(t, u.SongList.Downloading || u.SongList.CanImport)
+	assert.Empty(t, u.SongList.Text)
 
 	path, err := s.SongListFile(t.Context())
 	require.NoError(t, err)
@@ -398,6 +400,33 @@ func TestAnAddressTypedByHand(t *testing.T) {
 	until(t, s, online)
 	require.NoError(t, s.Connect(t.Context(), ""))
 	assert.Empty(t, s.Preferences().Address)
+}
+
+// A screen that shows where the app looks follows each address.
+func TestTheAddressIsToldWhereNothingAnswers(t *testing.T) {
+	s := open(t, session.Options{})
+	for _, addr := range []string{"127.0.0.1:9", "127.0.0.1:10"} {
+		require.NoError(t, s.Connect(t.Context(), addr))
+		u := until(t, s, func(u session.Update) bool {
+			return u.Kind == session.KindConnection && u.Connection.Address == addr
+		})
+		assert.False(t, u.Connection.Online)
+	}
+}
+
+func TestTheDemoHasASongListOfItsOwn(t *testing.T) {
+	s := open(t, session.Options{})
+	list, err := s.SongList(t.Context())
+	require.NoError(t, err)
+	assert.False(t, list.Ready || list.Demo)
+	assert.Contains(t, list.Text, "comes from the karaoke device")
+	require.NoError(t, s.StartDemo(t.Context()))
+	u := until(t, s, func(u session.Update) bool { return u.Kind == session.KindSongList && u.SongList.Demo })
+	assert.True(t, u.SongList.Ready)
+	require.NoError(t, s.StopDemo(t.Context()))
+	until(t, s, func(u session.Update) bool {
+		return u.Kind == session.KindSongList && !u.SongList.Demo && !u.SongList.Ready
+	})
 }
 
 func TestPreferences(t *testing.T) {

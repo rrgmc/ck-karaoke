@@ -31,6 +31,9 @@ type Device struct {
 	// onQueue forwards reserved-list updates, which the device pushes as well as
 	// sending on request.
 	onQueue func(*protocol.Queue)
+	// onAddress tells that the session moved to another address, which is no
+	// change of the connection.
+	onAddress func()
 
 	mu sync.RWMutex
 	// addr is where the device is dialled. A resolver may change it.
@@ -121,8 +124,14 @@ func (d *Device) research(ctx context.Context) {
 	}
 	d.mu.Lock()
 	d.addr = addr
+	// What failed at the old address is news again at this one.
+	d.lastDialErr = ""
+	moved := d.onAddress
 	d.mu.Unlock()
 	d.logger.Info("device found at a new address", "addr", addr, "was", current)
+	if moved != nil {
+		moved()
+	}
 }
 
 // Suspend closes the session and stops reconnecting until Resume is called. It
@@ -271,6 +280,14 @@ func (d *Device) OnConnection(fn func(online bool, reason error)) {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.onConnection = fn
+}
+
+// OnAddress registers a callback for the session moving to another address,
+// which a search found or somebody typed. Addr gives the new one.
+func (d *Device) OnAddress(fn func()) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.onAddress = fn
 }
 
 // Run maintains the session until ctx is cancelled. It returns only when the

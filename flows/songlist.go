@@ -13,6 +13,7 @@ import (
 
 	"github.com/rrgmc/ck-karaoke/catalog"
 	"github.com/rrgmc/ck-karaoke/client"
+	"github.com/rrgmc/ck-karaoke/i18n"
 )
 
 // MaxSongList bounds an imported song list. The device's file is a few
@@ -98,6 +99,20 @@ type SongListState struct {
 	Percent     int  `json:"percent"`
 	// Err is why the last download failed.
 	Err error `json:"-"`
+}
+
+// SongListText says, while there is no song list, that it arrives or where it
+// comes from: the queue manager, or else the unit.
+func SongListText(lang i18n.Lang, fromQueue, downloading bool) string {
+	switch {
+	case fromQueue && downloading:
+		return lang.T("Downloading the song list from the queue manager…")
+	case fromQueue:
+		return lang.T("The song list comes from the queue manager. It downloads by itself the first time this app reaches one, which takes a few seconds.")
+	case downloading:
+		return lang.T("Downloading the song list from the karaoke device…")
+	}
+	return lang.T("The song list comes from the karaoke device. It downloads by itself the first time this app connects to one, which takes a few seconds.")
 }
 
 // Load returns the song list, or nil while there is none.

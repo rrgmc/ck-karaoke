@@ -738,8 +738,13 @@ func templateFuncs(lang i18n.Lang) template.FuncMap {
 		// message, anything else is shown as it is. For state rendered once
 		// per language, such as an event-stream update.
 		"errtext": func(err error) string { return errorText(lang, err) },
-		"lang":    lang.Tag,
-		"asset":   assetURL,
+		// songlisttext says, while there is no song list, that it arrives or
+		// where it comes from.
+		"songlisttext": func(fromQueue, downloading bool) string {
+			return flows.SongListText(lang, fromQueue, downloading)
+		},
+		"lang":  lang.Tag,
+		"asset": assetURL,
 		// The one URL that points outside the app. A helper rather than a
 		// string built in the template, because the query has to be
 		// percent-encoded and a template has no way to do that.
