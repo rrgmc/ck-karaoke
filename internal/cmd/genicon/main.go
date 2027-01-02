@@ -2,14 +2,8 @@
 //
 //	go run ./internal/cmd/genicon
 //
-// Run it from the repository root. The geometry here is the same as
-// assets/icon/icon.svg and the Android vector drawables in
-// ports/android/app/src/main/res/drawable; change all three together.
-//
-// All shapes live on Android's 108-unit adaptive-icon canvas, where only the
-// central 72 units are guaranteed to survive the launcher's mask. Other
-// platforms crop far less, so their rasters scale the artwork up about its
-// centre.
+// Run it from the repository root. The artwork is in internal/appicon. The
+// native apps' icons come from internal/cmd/gennative.
 package main
 
 import (
@@ -19,49 +13,12 @@ import (
 	"fmt"
 	"hash/crc32"
 	"image"
-	"image/color"
 	"image/png"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
-)
 
-const canvas = 108
-
-// A background gradient's endpoints, top-left to bottom-right.
-type gradient struct{ from, to color.NRGBA }
-
-var (
-	// CK Karaoke: indigo to teal.
-	unitGradient = gradient{color.NRGBA{0x37, 0x30, 0xA3, 0xFF}, color.NRGBA{0x0D, 0x94, 0x88, 0xFF}}
-	// CK Queue Remote: amber to rose, as in
-	// ports/android/app/src/queue/res/drawable/ic_launcher_background.xml.
-	queueGradient = gradient{color.NRGBA{0xB4, 0x53, 0x09, 0xFF}, color.NRGBA{0xBE, 0x12, 0x3C, 0xFF}}
-)
-
-// stroke is the width of every line in the artwork.
-const stroke = 4
-
-// The microphone.
-const (
-	micX       = 54.0
-	headTop    = 40.0 // centre of the head's upper cap
-	headBottom = 48.0 // centre of the head's lower cap
-	headRadius = 10.0
-	cradleY    = 48.0
-	cradleR    = 16.0
-	stemTop    = 64.0
-	stemBottom = 76.0
-	baseHalf   = 10.0
-)
-
-// The sound waves: arcs about (micX, waveY) on both sides.
-const (
-	waveY     = 44.0
-	waveSpan  = 40 * math.Pi / 180 // half-angle of each arc
-	waveInner = 26.0
-	waveOuter = 33.0
+	"github.com/rrgmc/ck-karaoke/internal/appicon"
 )
 
 type target struct {
@@ -105,8 +62,8 @@ var queueTargets = []target{
 func main() {
 	for _, set := range []struct {
 		targets []target
-		bg      gradient
-	}{{targets, unitGradient}, {queueTargets, queueGradient}} {
+		bg      appicon.Gradient
+	}{{targets, appicon.Unit}, {queueTargets, appicon.Queue}} {
 		for _, t := range set.targets {
 			if err := write(t, set.bg); err != nil {
 				fmt.Fprintln(os.Stderr, "error:", err)
@@ -117,7 +74,7 @@ func main() {
 	}
 }
 
-func write(t target, bg gradient) error {
+func write(t target, bg appicon.Gradient) error {
 	if err := os.MkdirAll(filepath.Dir(t.path), 0o755); err != nil {
 		return err
 	}
@@ -126,8 +83,7 @@ func write(t target, bg gradient) error {
 		return err
 	}
 	defer f.Close()
-	// Fully opaque: an iOS app icon may not have transparency.
-	img := render(t.width, t.height, t.scale, bg)
+	img := appicon.Draw(t.width, t.height, t.scale, bg)
 	switch {
 	case t.rgba:
 		return encodeRGBA(f, img)
@@ -160,45 +116,6 @@ func encodeICO(w io.Writer, img image.Image) error {
 	}
 	_, err := w.Write(body.Bytes())
 	return err
-}
-
-// samples per axis, for anti-aliasing.
-const samples = 4
-
-// render draws the gradient over the whole image and the artwork at its centre,
-// sized by the image's height.
-func render(width, height int, scale float64, bg gradient) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, width, height))
-	unit := float64(canvas) / float64(height)
-	aspect := float64(width) / float64(height)
-	const c = canvas / 2.0
-	cx := c * aspect
-
-	for py := range height {
-		for px := range width {
-			var covered, t float64
-			for sy := range samples {
-				for sx := range samples {
-					x := (float64(px) + (float64(sx)+0.5)/samples) * unit
-					y := (float64(py) + (float64(sy)+0.5)/samples) * unit
-					t += (x/aspect + y) / (2 * canvas)
-					// Map the sample back into artwork space.
-					if foreground(c+(x-cx)/scale, c+(y-c)/scale) {
-						covered++
-					}
-				}
-			}
-			const n = samples * samples
-			a, t := covered/n, t/n
-			img.SetNRGBA(px, py, color.NRGBA{
-				R: blend(lerp(bg.from.R, bg.to.R, t), a),
-				G: blend(lerp(bg.from.G, bg.to.G, t), a),
-				B: blend(lerp(bg.from.B, bg.to.B, t), a),
-				A: 0xFF,
-			})
-		}
-	}
-	return img
 }
 
 // encodeRGBA writes img as an 8-bit RGBA PNG. image/png writes a fully opaque
@@ -257,68 +174,4 @@ func writeChunk(w io.Writer, name string, data []byte) error {
 		}
 	}
 	return nil
-}
-
-func lerp(a, b uint8, t float64) float64 {
-	return float64(a) + (float64(b)-float64(a))*t
-}
-
-// blend mixes a background channel towards white by coverage.
-func blend(under, a float64) uint8 {
-	v := under*(1-a) + 255*a
-	return uint8(math.Round(math.Max(0, math.Min(255, v))))
-}
-
-// foreground reports whether a point in artwork space is white.
-func foreground(x, y float64) bool {
-	const half = stroke / 2.0
-	switch {
-	// Head: a capsule.
-	case segment(x, y, micX, headTop, micX, headBottom) <= headRadius:
-		return true
-	// Cradle: the lower half of a circle.
-	case y >= cradleY && math.Abs(math.Hypot(x-micX, y-cradleY)-cradleR) <= half:
-		return true
-	// Ends of the cradle, rounded.
-	case math.Hypot(x-(micX-cradleR), y-cradleY) <= half,
-		math.Hypot(x-(micX+cradleR), y-cradleY) <= half:
-		return true
-	// Stem and base.
-	case segment(x, y, micX, stemTop, micX, stemBottom) <= half:
-		return true
-	case segment(x, y, micX-baseHalf, stemBottom, micX+baseHalf, stemBottom) <= half:
-		return true
-	}
-	for _, r := range []float64{waveInner, waveOuter} {
-		if arc(x, y, r, half) {
-			return true
-		}
-	}
-	return false
-}
-
-// arc reports whether a point lies on either wave arc of radius r, caps
-// included.
-func arc(x, y, r, half float64) bool {
-	dx, dy := x-micX, y-waveY
-	angle := math.Atan2(dy, math.Abs(dx)) // mirrored: both sides at once
-	if math.Abs(angle) <= waveSpan && math.Abs(math.Hypot(dx, dy)-r) <= half {
-		return true
-	}
-	for _, s := range []float64{-1, 1} {
-		ex := r * math.Cos(waveSpan)
-		ey := s * r * math.Sin(waveSpan)
-		if math.Hypot(math.Abs(dx)-ex, dy-ey) <= half {
-			return true
-		}
-	}
-	return false
-}
-
-// segment is the distance from (x, y) to the segment (ax, ay)-(bx, by).
-func segment(x, y, ax, ay, bx, by float64) float64 {
-	vx, vy := bx-ax, by-ay
-	t := ((x-ax)*vx + (y-ay)*vy) / (vx*vx + vy*vy)
-	t = math.Max(0, math.Min(1, t))
-	return math.Hypot(x-(ax+t*vx), y-(ay+t*vy))
 }
