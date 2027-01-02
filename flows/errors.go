@@ -18,32 +18,38 @@ const (
 	// error itself.
 	CodeFailed Code = "failed"
 
-	CodeOffline         Code = "offline"
-	CodeNoDevice        Code = "no-device"
-	CodeNoQueueManager  Code = "no-queue-manager"
-	CodeBusy            Code = "busy"
-	CodeNotPlaying      Code = "not-playing"
-	CodeQueueManager    Code = "queue-manager"
-	CodeAway            Code = "away"
-	CodeNeedsCode       Code = "needs-code"
-	CodeNameRequired    Code = "name-required"
-	CodeRequestsClosed  Code = "requests-closed"
-	CodeWrongCode       Code = "wrong-code"
-	CodeUnsupported     Code = "unsupported"
-	CodeFolderNoName    Code = "folder-no-name"
-	CodeFolderDuplicate Code = "folder-duplicate"
-	CodeLastFolder      Code = "last-folder"
-	CodeNoFolder        Code = "no-folder"
-	CodeBadShareCode    Code = "bad-share-code"
-	CodeDamagedCode     Code = "damaged-share-code"
-	CodeNothingToShare  Code = "nothing-to-share"
-	CodeFolderTooLarge  Code = "folder-too-large"
-	CodeBadBackup       Code = "bad-backup"
-	CodeNewerBackup     Code = "newer-backup"
-	CodeEmptyBackup     Code = "empty-backup"
-	CodeBackupTooLarge  Code = "backup-too-large"
-	CodeNothingIncoming Code = "nothing-incoming"
-	CodeNoSongList      Code = "no-song-list"
+	CodeOffline          Code = "offline"
+	CodeNoDevice         Code = "no-device"
+	CodeNoQueueManager   Code = "no-queue-manager"
+	CodeBusy             Code = "busy"
+	CodeNotPlaying       Code = "not-playing"
+	CodeQueueManager     Code = "queue-manager"
+	CodeAway             Code = "away"
+	CodeNeedsCode        Code = "needs-code"
+	CodeNameRequired     Code = "name-required"
+	CodeRequestsClosed   Code = "requests-closed"
+	CodeWrongCode        Code = "wrong-code"
+	CodeUnsupported      Code = "unsupported"
+	CodeFolderNoName     Code = "folder-no-name"
+	CodeFolderDuplicate  Code = "folder-duplicate"
+	CodeLastFolder       Code = "last-folder"
+	CodeNoFolder         Code = "no-folder"
+	CodeBadShareCode     Code = "bad-share-code"
+	CodeDamagedCode      Code = "damaged-share-code"
+	CodeNothingToShare   Code = "nothing-to-share"
+	CodeFolderTooLarge   Code = "folder-too-large"
+	CodeBadBackup        Code = "bad-backup"
+	CodeNewerBackup      Code = "newer-backup"
+	CodeEmptyBackup      Code = "empty-backup"
+	CodeBackupTooLarge   Code = "backup-too-large"
+	CodeNothingIncoming  Code = "nothing-incoming"
+	CodeNoSongList       Code = "no-song-list"
+	CodeSongListDownload Code = "song-list-download"
+	CodeSongListTooLarge Code = "song-list-too-large"
+	CodeNotSongList      Code = "not-a-song-list"
+	CodeNoFile           Code = "no-file"
+	CodeNameEmpty        Code = "name-empty"
+	CodeCodeEmpty        Code = "code-empty"
 )
 
 // Error is a failure as an app gets it: a code to act on and the sentence to
@@ -88,6 +94,12 @@ var knownErrors = []struct {
 	{ErrUnsupported, CodeUnsupported, "This is not available here."},
 	{ErrNothingIncoming, CodeNothingIncoming, "Nothing was received, or it was already added."},
 	{ErrNoSongList, CodeNoSongList, "There is no song list yet."},
+	{ErrSongListDownload, CodeSongListDownload, "The song list could not be downloaded. It will be tried again on the next connection."},
+	{ErrSongListTooLarge, CodeSongListTooLarge, "That file is too large to be a song list."},
+	{ErrNotSongList, CodeNotSongList, "That file is not a song list from a karaoke device."},
+	{ErrNoFile, CodeNoFile, "No file was chosen."},
+	{ErrNameEmpty, CodeNameEmpty, "Type a name first."},
+	{ErrCodeEmpty, CodeCodeEmpty, "Type the code first."},
 	{favorites.ErrNoName, CodeFolderNoName, "A folder needs a name."},
 	{favorites.ErrDuplicateName, CodeFolderDuplicate, "A folder with that name already exists."},
 	{favorites.ErrLastFolder, CodeLastFolder, "This is the only folder left, so it cannot be deleted."},

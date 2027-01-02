@@ -2,14 +2,14 @@
      port hands them to the system's browser, which downloads the file. On the
      desktop outside.js does it. */}}
 {{define "_update.html"}}
-{{with .Update}}
+{{if .Version}}
 <div class="update-notice" role="status">
-  <span>{{t "%s %s is out." $.AppName .Version}}</span>
-  {{if .Asset}}
-  <a class="btn btn-sm btn-primary" href="{{$.Link}}" target="_blank" rel="noopener">{{t "Download"}}</a>
-  <a href="{{.URL}}" target="_blank" rel="noopener">{{t "What's new"}}</a>
+  <span>{{t "%s %s is out." .App .Version}}</span>
+  {{if .Download}}
+  <a class="btn btn-sm btn-primary" href="{{.Link}}" target="_blank" rel="noopener">{{t "Download"}}</a>
+  <a href="{{.Notes}}" target="_blank" rel="noopener">{{t "What's new"}}</a>
   {{else}}
-  <a class="btn btn-sm btn-primary" href="{{$.Link}}" target="_blank" rel="noopener">{{t "Open the release page"}}</a>
+  <a class="btn btn-sm btn-primary" href="{{.Link}}" target="_blank" rel="noopener">{{t "Open the release page"}}</a>
   {{end}}
   <button type="button" class="btn btn-sm btn-outline-secondary" hx-post="/updates/later" hx-target="#update">{{t "Later"}}</button>
   <button type="button" class="btn btn-sm btn-outline-secondary" hx-post="/updates/skip" hx-target="#update">{{t "Skip this version"}}</button>

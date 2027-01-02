@@ -4,41 +4,17 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 
 	"github.com/rrgmc/ck-karaoke/catalog"
 	"github.com/rrgmc/ck-karaoke/flows"
 )
 
-// The song list is the device's own song database. It normally comes from the
-// device over the session, the first time one comes up, or for CK Queue
-// Remote from the queue manager. Until then the Songs
-// tab says what it is waiting for, and offers to import a copy of the file
-// instead, so an app that has never reached a device still has a way to a
-// song list.
-//
-// The list only ever goes from absent to present: there is no replacing one
-// that is loaded, so the handlers may read it twice without holding a lock.
-
-// maxSongList bounds an imported song list. The device's file is a few
-// megabytes; this leaves a wide margin and still refuses a video picked by
-// mistake before it fills the disk.
-const maxSongList = 64 << 20
-
-// songListState is what the Songs tab shows while there is no song list.
+// songListState is what the Songs tab shows while there is no song list; see
+// flows.SongList for how one arrives.
 type songListState struct {
-	// Downloading is true while the device is sending the list. Have and
-	// Total are the bytes so far and in all; Total is 0 until it is known.
-	Downloading bool
-	Have, Total int
-	// Err is why the last download or import failed.
-	Err error
-	// Ready is set once the list is loaded, which tells an open page to
-	// reload.
-	Ready bool
+	flows.SongListState
 	// CanImport offers the import, which needs somewhere to write the file.
 	CanImport bool
 	// FromQueue words the page for the queue manager, which is where CK Queue
@@ -48,22 +24,6 @@ type songListState struct {
 	OffersDemo bool
 }
 
-// Errors the song list pages show.
-var (
-	errSongListDownload = errors.New("the song list download failed")
-	errSongListTooLarge = errors.New("the file is too large to be a song list")
-	errNotSongList      = errors.New("the file is not a song list")
-	errNoFile           = errors.New("no file was chosen")
-)
-
-// Percent is the download's progress, 0 to 100.
-func (st songListState) Percent() int {
-	if st.Total <= 0 {
-		return 0
-	}
-	return st.Have * 100 / st.Total
-}
-
 // cat returns the song list, or nil while there is none.
 func (s *Server) cat() *catalog.DB { return s.songs.Load() }
 
@@ -71,34 +31,22 @@ func (s *Server) cat() *catalog.DB { return s.songs.Load() }
 // that assembled the server closes it.
 func (s *Server) Catalogue() *catalog.DB { return s.cat() }
 
-// setCatalogue loads a song list that has just arrived and tells every open
-// page.
-func (s *Server) setCatalogue(db *catalog.DB) {
-	s.defaultLan.Store(int64(db.LanTypeNamed(context.Background(), DefaultLanguage)))
-	s.songs.Store(db)
-	info := db.Info()
-	s.logger.Info("song catalogue ready",
-		"file", db.Path(), "songs", info.Songs, "artists", info.Singers, "version", info.DBVersion)
-	s.setSongListState(func(st *songListState) { *st = songListState{Ready: true} })
+// songListChanged tells every open page how far the song list is.
+func (s *Server) songListChanged() {
+	if db := s.cat(); db != nil {
+		s.defaultLan.Store(int64(db.LanTypeNamed(context.Background(), DefaultLanguage)))
+	}
+	s.publish(eventSongList, "_songlist.html", s.songListNow())
 }
 
 // songListNow returns the current state.
 func (s *Server) songListNow() songListState {
-	s.listMu.Lock()
-	defer s.listMu.Unlock()
-	st := s.listState
-	st.CanImport = s.songListPath != ""
-	st.FromQueue = flows.DeviceOf(s.dev) == nil
-	st.OffersDemo = s.offersDemo
-	return st
-}
-
-// setSongListState changes the state and publishes it.
-func (s *Server) setSongListState(change func(*songListState)) {
-	s.listMu.Lock()
-	change(&s.listState)
-	s.listMu.Unlock()
-	s.publish(eventSongList, "_songlist.html", s.songListNow())
+	return songListState{
+		SongListState: s.songs.State(),
+		CanImport:     s.songListPath != "",
+		FromQueue:     flows.DeviceOf(s.dev) == nil,
+		OffersDemo:    s.offersDemo,
+	}
 }
 
 // SongListFetcher writes the backend's song list to a file; see flows.
@@ -108,70 +56,7 @@ type SongListFetcher = flows.SongListFetcher
 // fetching it already, and returns at once. The unit backend calls it itself
 // when the device session comes up; the queue backend's caller calls it when
 // the queue manager is reached.
-func (s *Server) FetchSongList() {
-	if s.cat() != nil || s.songListPath == "" || s.fetchSongList == nil {
-		return
-	}
-	s.listMu.Lock()
-	if s.listState.Downloading || s.closing {
-		s.listMu.Unlock()
-		return
-	}
-	s.listState = songListState{Downloading: true}
-	// Under listMu, so Close cannot start waiting between the check above
-	// and this.
-	s.fetches.Add(1)
-	s.listMu.Unlock()
-	s.publish(eventSongList, "_songlist.html", s.songListNow())
-
-	go func() {
-		defer s.fetches.Done()
-		ctx, cancel := context.WithCancel(context.Background())
-		defer cancel()
-		go func() {
-			select {
-			case <-s.stopping:
-				cancel()
-			case <-ctx.Done():
-			}
-		}()
-
-		s.logger.Info("downloading the song database", "from", s.dev.Addr())
-		var lastPct int
-		err := s.fetchSongList(ctx, s.songListPath, func(have, total int) {
-			// Published in whole percents: every chunk would be hundreds of
-			// updates to every open page.
-			pct := 0
-			if total > 0 {
-				pct = have * 100 / total
-			}
-			if pct == lastPct && have > 0 {
-				return
-			}
-			lastPct = pct
-			s.setSongListState(func(st *songListState) { st.Have, st.Total = have, total })
-		})
-		select {
-		case <-s.stopping:
-			// Shutting down: opening the list now would leave it open after
-			// Close, which on Windows keeps the file from being removed.
-			return
-		default:
-		}
-		var db *catalog.DB
-		if err == nil {
-			db, err = catalog.Open(s.songListPath)
-		}
-		if err != nil {
-			s.logger.Error("downloading the song database", "error", err)
-			s.setSongListState(func(st *songListState) {
-				*st = songListState{Err: errSongListDownload}
-			})
-			return
-		}
-		s.setCatalogue(db)
-	}()
-}
+func (s *Server) FetchSongList() { s.songs.Fetch() }
 
 // songListImportPage offers to import a song list file.
 func (s *Server) songListImportPage(w http.ResponseWriter, r *http.Request) {
@@ -193,56 +78,47 @@ func (s *Server) songListImport(w http.ResponseWriter, r *http.Request) {
 	fail := func(err error) {
 		s.page(w, r, "songlist_import.html", pageData{
 			Title:    langOf(r).T("Import a song list"),
-			SongList: songListState{Err: err, CanImport: true},
+			SongList: songListState{SongListState: flows.SongListState{Err: err}, CanImport: true},
 		})
 	}
 
-	r.Body = http.MaxBytesReader(w, r.Body, maxSongList)
-	file, header, err := r.FormFile("file")
+	r.Body = http.MaxBytesReader(w, r.Body, flows.MaxSongList)
+	file, _, err := r.FormFile("file")
 	if err != nil {
 		var tooBig *http.MaxBytesError
 		switch {
 		case errors.As(err, &tooBig):
-			fail(errSongListTooLarge)
+			fail(flows.ErrSongListTooLarge)
 		case errors.Is(err, http.ErrMissingFile):
-			fail(errNoFile)
+			fail(flows.ErrNoFile)
 		default:
-			fail(errNotSongList)
+			fail(flows.ErrNotSongList)
 		}
 		return
 	}
 	defer file.Close()
 
-	db, err := installSongList(file, s.songListPath)
-	if err != nil {
-		s.logger.Warn("importing a song list", "error", err)
-		fail(errNotSongList)
+	if err := s.songs.Import(file); err != nil {
+		fail(err)
 		return
 	}
-	name := "a song list file"
-	if header != nil && header.Filename != "" {
-		name = header.Filename
-	}
-	s.logger.Info("imported a song list", "file", name)
-	s.setCatalogue(db)
 	http.Redirect(w, r, "/", http.StatusSeeOther)
 }
 
 // songListExport sends the song list as a file, so another installation of
 // the app can import it.
 func (s *Server) songListExport(w http.ResponseWriter, r *http.Request) {
-	db := s.cat()
-	// The demo's list would only confuse the app that imports it.
-	if db == nil || s.caps().Demo {
+	path, err := s.steps(r).SongListFile()
+	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
-	data, err := os.ReadFile(db.Path())
+	data, err := os.ReadFile(path)
 	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	const name = "song.db"
+	const name = flows.SongListName
 	if s.saveFile != nil {
 		// 204 leaves the page where it was; the outcome arrives as a toast.
 		path, err := s.saveFile(name, data)
@@ -260,40 +136,4 @@ func (s *Server) songListExport(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=%q", name))
 	w.Header().Set("Cache-Control", "no-store")
 	_, _ = w.Write(data)
-}
-
-// installSongList writes src to path and opens it, leaving nothing behind at
-// path unless it is a song list.
-func installSongList(src io.Reader, path string) (*catalog.DB, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return nil, err
-	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".song.db-*")
-	if err != nil {
-		return nil, err
-	}
-	name := tmp.Name()
-	_, copyErr := io.Copy(tmp, src)
-	closeErr := tmp.Close()
-	if err := errors.Join(copyErr, closeErr); err != nil {
-		os.Remove(name)
-		return nil, err
-	}
-	if err := catalog.Verify(name); err != nil {
-		os.Remove(name)
-		return nil, err
-	}
-	// Opened before it is moved into place, because Open is what checks the
-	// tables: a valid SQLite file of something else passes Verify.
-	db, err := catalog.Open(name)
-	if err != nil {
-		os.Remove(name)
-		return nil, err
-	}
-	db.Close()
-	if err := os.Rename(name, path); err != nil {
-		os.Remove(name)
-		return nil, fmt.Errorf("installing %s: %w", path, err)
-	}
-	return catalog.Open(path)
 }

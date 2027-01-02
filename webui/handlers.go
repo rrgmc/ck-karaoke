@@ -628,7 +628,8 @@ func (s *Server) stepsIn(lang i18n.Lang) flows.Flows {
 	return flows.Flows{
 		Backend: s.dev, Songs: s.cat(), Favorites: s.favs,
 		AllowFolderDelete: s.allowFolderDelete,
-		Lang:              lang, Logger: s.logger,
+		NameFile:          s.nameFile, AppName: s.appName, Updates: s.updates,
+		Lang: lang, Logger: s.logger,
 	}
 }
 
@@ -710,10 +711,6 @@ func (s *Server) songAction(w http.ResponseWriter, r *http.Request) {
 // (sending -1 twice goes from 0 to -2), while the volume controls take an *absolute* level that the device snaps
 // to a thirteen-position grid. Treating either like the other made the buttons
 // jump erratically or do nothing.
-// privacyURL is the folder that holds the privacy policy, one file per
-// language.
-const privacyURL = "https://github.com/rrgmc/ck-karaoke/blob/master/docs/"
-
 type stepperData struct {
 	Label, Action, Reset string
 	Value, Up, Down      int
@@ -754,13 +751,9 @@ func templateFuncs(lang i18n.Lang) template.FuncMap {
 		// The one URL that points outside the app. A helper rather than a
 		// string built in the template, because the query has to be
 		// percent-encoded and a template has no way to do that.
-		"ytSearch": youtubeSearch,
-		"privacyURL": func() string {
-			if lang == i18n.Portuguese {
-				return privacyURL + "PRIVACY.pt-BR.md"
-			}
-			return privacyURL + "PRIVACY.md"
-		},
+		"ytSearch":   youtubeSearch,
+		"privacyURL": func() string { return flows.PrivacyURL(lang) },
+		"level":      func(level string) string { return flows.LevelText(lang, level) },
 		"star": func(id int, on, oob bool) starData {
 			return starData{ID: id, On: on, OOB: oob}
 		},

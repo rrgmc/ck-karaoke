@@ -162,9 +162,6 @@ func usedMessages(t *testing.T) []string {
 	used = append(used, goMessages(t, "../ports/desktop/*.go")...)
 	used = append(used, goMessages(t, "../flows/*.go")...)
 	used = append(used, flows.ErrorMessages()...)
-	for _, k := range knownErrors {
-		used = append(used, k.msg)
-	}
 	slices.Sort(used)
 	return slices.Compact(used)
 }

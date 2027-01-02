@@ -17,6 +17,7 @@ import (
 	"github.com/rrgmc/ck-karaoke/catalog"
 	"github.com/rrgmc/ck-karaoke/favorites"
 	"github.com/rrgmc/ck-karaoke/i18n"
+	"github.com/rrgmc/ck-karaoke/updates"
 )
 
 // Flows is what the steps work on. It holds no state of its own, so it is
@@ -30,6 +31,13 @@ type Flows struct {
 	Favorites *favorites.DB
 	// AllowFolderDelete lets DeleteFolder delete a folder with its songs.
 	AllowFolderDelete bool
+	// NameFile keeps the name the unit shows beside songs queued from here; see
+	// SaveName. Empty offers no name to change.
+	NameFile string
+	// AppName names the app in the notice about a newer version.
+	AppName string
+	// Updates checks for newer versions, or is nil in a copy that does not.
+	Updates *updates.Checker
 	// Lang is the language of the sentences.
 	Lang i18n.Lang
 	// Logger receives what is worth a line in the log. Optional.
