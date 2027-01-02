@@ -80,7 +80,8 @@ internal fun RowBadge(answer: RowAnswer, modifier: Modifier = Modifier) {
         RowAnswer.Level.Alert -> palette.alertSoft to palette.alert
     }
     Surface(
-        modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        // The button beside it then keeps the whole width that answers a finger.
+        modifier.padding(start = 1.dp).semantics { liveRegion = LiveRegionMode.Polite },
         shape = MaterialTheme.shapes.large,
         color = ground,
         contentColor = ink,

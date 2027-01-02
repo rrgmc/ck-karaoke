@@ -2,7 +2,6 @@ package com.rrgmc.ckkaraoke.gallery
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -112,7 +111,9 @@ internal fun ScreenSample() {
         },
         notices = notices,
         playerBar = { insets ->
-            PlayerBar(Samples.playing, null, { showsPlayer = true }.takeIf { tab != Tab.Now }, insets)
+            PlayerBar(Samples.playing, null, { showsPlayer = true }.takeIf { tab != Tab.Now }, insets) {
+                if (showsPlayer) Sheet(words("Now Playing"), { showsPlayer = false }) { LiveNowCard() }
+            }
         },
     ) { hasSidebar ->
         when (tab) {
@@ -129,10 +130,6 @@ internal fun ScreenSample() {
                 EmptyState(R.drawable.ic_settings, words("Settings"))
             }
         }
-    }
-    if (showsPlayer) {
-        // Over the player bar, and not beside the button that is at the edge of the window.
-        Box { Sheet(words("Now Playing"), { showsPlayer = false }) { LiveNowCard() } }
     }
 }
 

@@ -1,6 +1,7 @@
 package com.rrgmc.ckkaraoke.pieces
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -29,7 +30,7 @@ import com.rrgmc.ckkaraoke.words.words
 
 /**
  * What plays, along the bottom of a wide window, always visible. Its ground goes on behind the system's
- * navigation bar. [open] shows the whole card. Without it the button's place stays empty, for the screen that
+ * navigation bar. [open] shows the whole card, and [card] is the open [Sheet] of it. Without [open] the button's place stays empty, for the screen that
  * shows the card already.
  *
  * It has no transport: this bar is on every screen, and a press there would stop somebody's song by a slip.
@@ -41,12 +42,16 @@ fun PlayerBar(
     open: (() -> Unit)?,
     windowInsets: WindowInsets,
     modifier: Modifier = Modifier,
+    card: @Composable () -> Unit = {},
 ) = BarGround(palette.raised, windowInsets, modifier) {
     // Shortened, so that the bar keeps its height. The card shows the whole of a long title.
     NowPlayingText(now, next, Modifier.weight(1f), maxLines = 1)
     if (now?.position != null) Text(now.position, style = MaterialTheme.typography.displaySmall)
     if (open != null) {
-        RoundButton(words("Now Playing"), R.drawable.ic_up, open, kind = ButtonKind.Soft, circle = LargeCircle)
+        Box {
+            RoundButton(words("Now Playing"), R.drawable.ic_up, open, kind = ButtonKind.Soft, circle = LargeCircle)
+            card()
+        }
     } else {
         Spacer(Modifier.size(TouchTarget))
     }

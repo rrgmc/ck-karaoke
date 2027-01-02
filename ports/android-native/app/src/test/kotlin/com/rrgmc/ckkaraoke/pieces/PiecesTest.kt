@@ -1,5 +1,9 @@
 package com.rrgmc.ckkaraoke.pieces
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -30,6 +34,16 @@ class PiecesTest {
         assertEquals(8, placeOf(67, levels))
         assertEquals(12, placeOf(100, levels))
         assertEquals(6, placeOf(null, levels))
+    }
+
+    @Test
+    fun `a popover stays in the window, beside its control`() {
+        fun place(control: IntRect) = Beside(margin = 8)
+            .calculatePosition(control, IntSize(1280, 800), LayoutDirection.Ltr, IntSize(360, 400))
+        assertEquals("under it", IntOffset(640, 140), place(IntRect(960, 100, 1000, 140)))
+        assertEquals("over it", IntOffset(640, 200), place(IntRect(960, 600, 1000, 640)))
+        assertEquals("with no room for either", IntOffset(640, 392), place(IntRect(960, 395, 1000, 435)))
+        assertEquals("not past the edge", IntOffset(8, 140), place(IntRect(0, 100, 40, 140)))
     }
 
     @Test
