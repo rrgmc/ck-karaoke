@@ -39,10 +39,13 @@ struct RootView: View {
             )
             .padding(.horizontal, 16)
         case .open:
-            if app.songList?.ready == true {
-                ByRoom { WideFrame() } narrow: { Tabs() }
-            } else {
+            if app.songList?.ready != true {
                 FirstStartScreen()
+            } else if app.screens.songs.isStarting {
+                Color.clear
+                    .task(id: ObjectIdentifier(app.screens.songs)) { await app.screens.songs.start(app) }
+            } else {
+                ByRoom { WideFrame() } narrow: { Tabs() }
             }
         }
     }

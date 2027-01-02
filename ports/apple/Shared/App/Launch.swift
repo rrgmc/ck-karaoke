@@ -46,7 +46,7 @@ import Foundation
             if folder == nil { try? FileManager.default.removeItem(at: home) }
             let session = try await open(folder: home, address: address)
             if try await !session.songList().ready {
-                try await session.take(songs)
+                try await session.take(songs, folder: home)
                 // In every language, and not in the one that a new installation begins with.
                 try await session.keepPlace(request: BrowseRequest(mode: .songs), row: row)
             }
@@ -103,14 +103,14 @@ import Foundation
 #if CK_TRIAL
 extension Session {
     /// Takes the song list that `-songs` names.
-    fileprivate func take(_ name: String) async throws {
+    fileprivate func take(_ name: String, folder: URL) async throws {
         guard name == "demo" else {
             let file = name.hasPrefix("/") ? URL(filePath: name) : DataFolder.standard.appending(path: name)
             _ = try await importSongs(path: file.path(percentEncoded: false))
             return
         }
         try await startDemo()
-        let copy = try await SongListFile.copied(URL(filePath: songListFile()))
+        let copy = try await SongListFile.copied(folder.appending(path: "demo/song.db"))
         defer { try? FileManager.default.removeItem(at: copy) }
         try await stopDemo()
         _ = try await importSongs(path: copy.path(percentEncoded: false))

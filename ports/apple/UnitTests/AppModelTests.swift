@@ -124,11 +124,11 @@ final class AppModelTests: XCTestCase {
 
     /// The demo's songs as a file, which is what somebody imports.
     private func songListFile() async throws -> URL {
-        let app = await opened(folder: folder.appending(path: "demo"))
-        let session = try XCTUnwrap(app.session)
-        try await session.startDemo()
-        let copy = try await SongListFile.copied(URL(filePath: session.songListFile()))
-        await session.close()
+        let home = folder.appending(path: "other")
+        let app = await opened(folder: home)
+        await app.ask { try await $0.startDemo() }
+        let copy = try await SongListFile.copied(home.appending(path: "demo/song.db"))
+        await app.session?.close()
         return copy
     }
 
@@ -148,12 +148,17 @@ final class AppModelTests: XCTestCase {
         let app = await opened()
         await app.ask { try await $0.startDemo() }
         try await until("the demo") { app.connection.online }
+        // Twice, and back before it is done. That the unit's connection closes is a test of the Go core.
         app.leave()
         await app.finishLeaving()
-        try await until("no connection stays open") { !app.connection.online }
-        XCTAssertNil(app.gap)
         app.comeBack()
-        try await until("it connects again") { app.connection.online }
+        app.leave()
+        async let done: Void = app.finishLeaving()
+        app.comeBack()
+        await done
+        XCTAssertNil(app.gap)
+        let now = await app.ask { try await $0.now() }
+        XCTAssertEqual(now?.online, true)
         await app.session?.close()
     }
 

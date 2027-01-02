@@ -72,11 +72,13 @@ jobs:
       # The tray app's macOS icon is made from the desktop app's. The Go job
       # compares what internal/cmd/gennative wrote for the native apps: icons,
       # colors, and the types and methods of the Go core. A test of the native
-      # Android apps looks for their words in the Portuguese table.
+      # Android apps looks for their words in the Portuguese table, and a test of
+      # the Go job looks there for those of the native Apple apps.
       groups: |
         tray-icon: ports/desktop/build/appicon.png
         native-assets: ports/apple/*.xcassets/* ports/android-native/app/src/*/res/* ports/android-native/app/src/*/theme/Palette*.kt ports/apple/Core/Sources/CKCore/Generated/* ports/android-native/app/src/*/core/Records.kt ports/android-native/app/src/*/core/Steps.kt
         native-words: i18n/pt_br.go
+        native-texts: ports/apple/Shared/*.swift
       # Library code that only some platforms compile. A pull request that
       # changes it also runs them.
       platforms: |
@@ -91,6 +93,7 @@ jobs:
     if: >-
       needs.changes.outputs.main == 'true'
       || contains(fromJSON(needs.changes.outputs.groups), 'native-assets')
+      || contains(fromJSON(needs.changes.outputs.groups), 'native-texts')
     strategy:
       fail-fast: false
       matrix:

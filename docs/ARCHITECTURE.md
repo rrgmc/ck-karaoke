@@ -54,7 +54,8 @@ to be written once for each platform.
   `server.Config`.
 - `updates` looks for newer versions of an app. `webui`, `queue/manager` and the
   tray app show what it finds; see [Newer versions](#newer-versions).
-- `i18n` holds the translations that `flows`, `webui` and `ports/desktop` use.
+- `i18n` holds the translations that `flows`, `webui`, `ports/desktop` and the
+  native apps use.
 - **Dependencies point one way.** `flows` never imports `session`, `webui`,
   `server` or `net/http` handlers, and `session` never imports `webui` or
   `server`.
@@ -182,8 +183,9 @@ native shells and the desktop dialogs still follow the system.
 - **The library stays English.** Its errors are for logs and callers;
   `flows.Fail` gives the ones a user meets a code and a translated sentence.
 - **Tests keep the catalogue complete.** `webui/i18n_test.go` extracts every
-  literal message from the templates and the Go code of `webui`, `flows` and
-  `ports/desktop`, and fails on a missing or unused translation.
+  literal message from the templates, from the Go code of `webui`, `flows` and
+  `ports/desktop`, and from the Swift code of `ports/apple`. It fails on a
+  missing or unused translation.
   `i18n/i18n_test.go` checks that each translation keeps its format verbs.
 - **The native shells use their platform's own mechanism**: string resources on
   Android, `Localizable.strings` on iOS. On iOS and macOS the bundle has to
@@ -221,6 +223,11 @@ comes from discovery.
 - **`Suspend` returns at once, and `WaitSuspended` and `Close` wait** until the
   unit has been told; see [Closing cleanly](#closing-cleanly). A `Resume` after a
   `Suspend` therefore always wins, whatever thread each runs on.
+- **The song list tells when the screens start anew.** `SongList.Demo` and
+  `SongList.Ready` change with the machine whose songs they are. The screens of a
+  native app then drop their rows and read their place again.
+- **An app may read a whole list at once**, up to `catalog.MaxPage`. It does so to
+  open at the row that somebody left, and reads a page at a time from there.
 - **Swift and Kotlin call the steps through `ports/native`**, with types and
   methods that `internal/cmd/gennative` writes from the Go source. See
   [its README](../ports/native/README.md).

@@ -114,11 +114,22 @@ struct StandingBanner: View {
     var tone = Tone.plain
     var steps: [Step] = []
 
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    /// One button stands beside the text, which then takes two lines at most on a phone. More have lines of their own.
+    private var layout: AnyLayout {
+        steps.count == 1 && !textSize.isAccessibilitySize
+            ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(FlowLayout(spacing: 8))
+    }
+
     var body: some View {
-        FlowLayout(spacing: 8) {
+        layout {
             HStack(spacing: 8) {
                 if tone == .alert { Mark(.alert, size: 18).foregroundStyle(Color(.alert)) }
-                Text(verbatim: text).font(.detail.weight(.medium)).foregroundStyle(Color(.text))
+                Text(verbatim: text)
+                    .font(.detail.weight(.medium))
+                    .foregroundStyle(Color(.text))
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.trailing, 8)
             .frame(minHeight: touchTarget)

@@ -18,8 +18,9 @@ final class SongsModel {
     /// Their songs.
     private(set) var opened: BrowseList?
 
-    /// Set until the place was read, so that the empty list of a new screen does not overwrite it.
-    @ObservationIgnored private var isStarting = true
+    /// Set until the place was read. No screen is drawn before: a sidebar that changes its entry closes the artist
+    /// that is open.
+    private(set) var isStarting = true
     @ObservationIgnored private var hasStarted = false
     @ObservationIgnored private var keeping: Task<Void, Never>?
     @ObservationIgnored private weak var app: AppModel?
@@ -39,7 +40,7 @@ final class SongsModel {
         return list
     }
 
-    /// Goes back to where somebody was, or starts at the top. The first screen that shows a list calls it.
+    /// Goes back to where somebody was, or starts at the top.
     func start(_ app: AppModel) async {
         guard !hasStarted else { return }
         hasStarted = true
@@ -74,7 +75,7 @@ final class SongsModel {
 
     /// Shows the songs or the artists. The search and the filters stay.
     func show(_ mode: Mode) {
-        guard hasStarted, list.request.mode != mode else { return }
+        guard !isStarting, list.request.mode != mode else { return }
         path = []
         list.narrow { $0.mode = mode }
         placeChanged()

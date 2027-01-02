@@ -18,7 +18,6 @@ struct SongsScreen: View {
         }
         // Another song list begins with a list of its own.
         .id(ObjectIdentifier(songs))
-        .task(id: ObjectIdentifier(songs)) { await songs.start(app) }
         .onChange(of: screen, initial: true) { songs.show(screen == .artists ? .artists : .songs) }
     }
 }
