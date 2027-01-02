@@ -128,7 +128,7 @@ compiled, and not run.
 | `flows`, `session` | the steps, and the app without a socket |
 | `ports/native` | the C API |
 | `ports/apple` | the XcodeGen project: `Shared`, `iOS`, `macOS` |
-| `ports/android-native` | the Gradle project. It becomes `ports/android` in milestone 11 |
+| `ports/android-native` | the Gradle project. In milestone 11 it becomes `ports/android`, and today's `ports/android` and `ports/ios` become `ports/android-web` and `ports/ios-web` |
 
 ## What the person sees
 
@@ -168,13 +168,19 @@ works only while a song plays.
 | | Today | Native |
 |---|---|---|
 | iOS | The session closes when the background time ends, after about 26 seconds | The same |
-| Android | A service with a notification holds the session for ten minutes | The session closes after five seconds, and no service runs |
+| Android | A service with a notification holds the session for ten minutes | The same |
 | macOS | The session stays while the window is open | The same |
 
-**On Android the service, its notification and its permission go away.** They exist because the server is
-a process of its own. Coming back then costs a new connection, which took 0.2 seconds on iOS. Google Play's form
-and video about the service go away too. The session must close before Android freezes the app, or the
-unit keeps a place for a phone that has gone.
+**On Android the service stays, with its notification, its permissions and Google Play's form.** What it
+holds changes: today a server process, and then the session inside the app. These rules of
+`ports/android/README.md` stay as well:
+
+- The type is `connectedDevice`, and the service never returns `START_STICKY`.
+- The ten minutes start when the app leaves the screen. Coming back cancels them.
+- *Stop* in the notification, and swiping the app away, end the session at once.
+- **The session closes before the service stops.** After that Android may freeze the app, and the unit
+  would keep a place for a phone that has gone.
+- Coming back after the ten minutes opens a new session without a tap.
 
 ## The branch `native-apps`
 
@@ -205,7 +211,7 @@ command that changes stored state on the unit still needs the owner's yes.
 ### 0. The decision
 
 - [x] The branch `native-apps`, with this plan.
-- [ ] The [choices to confirm](#choices-to-confirm).
+- [x] The [choices of the owner](#choices-of-the-owner).
 - [ ] `docs/ARCHITECTURE.md` and `CLAUDE.md`: native screens over the Go core, and who assembles what.
 
 ### 1. `flows` and `session`
@@ -267,7 +273,8 @@ command that changes stored state on the unit still needs the owner's yes.
 
 - [ ] The Gradle project with its wrapper, the NDK build, a `task`, and the shared pieces.
 - [ ] Everything in milestones 3 to 6, with the back gesture, edge-to-edge drawing and TalkBack.
-- [ ] The session closes after five seconds in the background. Check on the unit that its place is free.
+- [ ] The service with its notification. After the ten minutes, after *Stop* and after swiping the app away,
+      check on the unit that its place is free.
 - [ ] **On a phone and the tablet emulator**, with the release build.
 
 ### 9. Android: CK Queue Remote
@@ -298,8 +305,10 @@ nothing is converted.
       home screen.
 - [ ] Packages with today's file names: signed APK and AAB, unsigned IPA, signed and notarized universal
       disk image with the camera entitlement. `release.yml`, the manifests and the notes follow.
-- [ ] Remove the web wrappers `ports/ios` and `ports/android`, and the macOS part of
-      `ports/desktop/package.sh`. Keep what the tray app takes from there.
+- [ ] **Keep the web-based phone apps, to build by hand.** Their folders become `ports/ios-web` and
+      `ports/android-web`. They get IDs and names of their own, so that they never replace a native app.
+      CI builds them when their own files change and in a full run. No release contains them.
+- [ ] The release stops packaging the Wails app for macOS. Building it by hand there still works.
 - [ ] Update tests from the last web-based release, with favorites, a name, an address and a language:
       Android emulator, iOS simulator, macOS.
 - [ ] **On the iPad:** update the real app from the last web-based release. The favorites stay.
@@ -323,15 +332,17 @@ nothing is converted.
 | `flows` breaks the web app of Windows and Linux | It comes first, in pull requests that only move code, with the page tests unchanged |
 | `native-apps` and `master` drift apart | `master` is merged in before each milestone and after each change to the same code |
 | The iPad is too slow, or a control is missing on iPadOS 17 | A bare app runs there in milestone 2, and each iOS milestone ends there |
-| An app that Android freezes keeps its place on the unit | The session closes after five seconds, and milestone 8 checks it on a real unit |
+| An app that Android freezes keeps its place on the unit | The service keeps the app running until the session is closed, and milestone 8 checks it on a real unit |
 | The Go library behaves differently inside an Android app than as a process | The Kotlin test in milestone 2 comes before any Android screen |
+| The web-based phone apps stop building, because nobody uses them | CI builds them when their files change, and a full run builds them too |
 | Two projects copy KM Remote's pieces and then drift apart | Accepted. A shared library for both is worth a look after the switch, and not before |
 
-## Choices to confirm
+## Choices of the owner
 
-1. **Android without the service and its notification.** The alternative keeps the ten minutes, the
-   permission question and Google Play's form.
-2. **The web wrappers for phones are deleted at the switch.** KaraokeMachine kept its own, to build by
-   hand. Here the web app still runs in Wails and in the debug server, and git keeps the old code.
-3. **The App Store waits for the native app.** Nothing was sent to Apple yet, and its pictures and
+Made on 2027-01-02:
+
+1. **All milestones go to the branch `native-apps`**, and to `master` at the end.
+2. **Android keeps the background service** and its notification.
+3. **The web-based iOS and Android projects stay**, to build by hand, as in KaraokeMachine.
+4. **The App Store waits for the native app.** Nothing was sent to Apple yet, and its pictures and
    texts would change.
