@@ -156,7 +156,7 @@ only what it can break. It produces no downloads.
 | Android app | when the library or `ports/android` changes | yes |
 | Native Android apps, with unit tests and lint | when `ports/android-native` or `i18n/pt_br.go` changes | yes |
 | iOS app, for the simulator | when `ports/ios` changes | yes |
-| Native Apple apps, with their unit tests | when `ports/apple` changes | yes |
+| Native Apple apps, with the unit tests that need no simulator | when `ports/apple` changes | yes |
 | Desktop app | when `ports/desktop` changes | Linux, Windows and macOS |
 | Queue manager's tray app | when `ports/queue-desktop` changes | Linux, Windows and macOS |
 
