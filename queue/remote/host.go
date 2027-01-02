@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"strconv"
 
+	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/queue/kmapi/wire"
-	"github.com/rrgmc/ck-karaoke/webui"
 )
 
-var _ webui.Host = (*Backend)(nil)
+var _ flows.Host = (*Backend)(nil)
 
 // refreshLevel reads this app's access level, so HostAllowed can answer
 // without the network.
@@ -31,8 +31,8 @@ func (b *Backend) HostAllowed() bool {
 }
 
 // HostView reads the requests waiting for the host and the singers.
-func (b *Backend) HostView(ctx context.Context) webui.HostView {
-	var v webui.HostView
+func (b *Backend) HostView(ctx context.Context) flows.HostView {
+	var v flows.HostView
 	rs, err := b.client.Requests(ctx)
 	if err != nil {
 		v.Err = wrap(err)
@@ -51,13 +51,13 @@ func (b *Backend) HostView(ctx context.Context) webui.HostView {
 			name = *s.Name
 		}
 		names[s.ID] = name
-		v.Singers = append(v.Singers, webui.HostSinger{ID: strconv.FormatUint(s.ID, 10), Name: name, Phone: s.Phone})
+		v.Singers = append(v.Singers, flows.HostSinger{ID: strconv.FormatUint(s.ID, 10), Name: name, Phone: s.Phone})
 	}
 	for _, r := range rs.Requests {
 		if r.State != "waiting" {
 			continue
 		}
-		v.Waiting = append(v.Waiting, webui.HostRequest{
+		v.Waiting = append(v.Waiting, flows.HostRequest{
 			ID:     strconv.FormatUint(r.ID, 10),
 			SongID: strconv.FormatUint(uint64(r.Number), 10),
 			Singer: names[r.Singer],
@@ -95,7 +95,7 @@ func (b *Backend) HostAction(ctx context.Context, action, id, value string) erro
 	case "reset":
 		_, err = b.client.ResetEvening(ctx)
 	default:
-		return fmt.Errorf("%w: %s", webui.ErrUnsupported, action)
+		return fmt.Errorf("%w: %s", flows.ErrUnsupported, action)
 	}
 	return wrap(err)
 }

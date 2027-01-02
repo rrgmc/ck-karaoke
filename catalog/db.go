@@ -20,11 +20,11 @@ type DB struct {
 
 // Info describes the catalogue.
 type Info struct {
-	ProjectName string
-	ProductID   int
-	DBVersion   int
-	Songs       int
-	Singers     int
+	ProjectName string `json:"project"`
+	ProductID   int    `json:"product_id"`
+	DBVersion   int    `json:"version"`
+	Songs       int    `json:"songs"`
+	Singers     int    `json:"artists"`
 }
 
 // Open opens a song database and checks it is usable. It fails rather than

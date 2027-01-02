@@ -2,20 +2,18 @@ package webui
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
 	"net/url"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/rrgmc/ck-karaoke/catalog"
 	"github.com/rrgmc/ck-karaoke/favorites"
+	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/i18n"
-	"github.com/rrgmc/ck-karaoke/protocol"
 )
 
 // pageData is what every full page template receives.
@@ -32,7 +30,7 @@ type pageData struct {
 	QueueCount int
 	// OfflineReason explains why the device is unavailable, so the banner can
 	// say "busy" rather than a generic "offline".
-	OfflineReason string
+	OfflineReason flows.Reason
 	Catalogue     catalog.Info
 	// AppName names the build in the window title.
 	AppName string
@@ -69,36 +67,16 @@ type pageData struct {
 }
 
 // playerData drives the Now tab and the SSE fragment.
-type playerData struct {
-	Online   bool
-	HasSong  bool
-	Title    string
-	Artist   string
-	SongID   string
-	Position string
-	Next     string
-	Key      int
-	Tempo    int
-	Volume   int
-	Mic      int
-	Echo     int
-	Lyrics   []string
-	Caps     Capabilities
-	// FavID is SongID as a number, for the favorites star; zero when the song
-	// has no usable id, and then the star is left out.
-	FavID int
-	// Fav reports whether the song is filed in any favorites folder.
-	Fav bool
-}
+type playerData = flows.Now
 
 // Browse modes.
 const (
-	modeSongs   = "songs"
-	modeArtists = "artists"
+	modeSongs   = string(flows.ModeSongs)
+	modeArtists = string(flows.ModeArtists)
 	// modeFavorites lists folders, and drilling into one lists its songs —
 	// structurally the same shape as artists, which is why it reuses the same
 	// machinery rather than being a page of its own.
-	modeFavorites = "favorites"
+	modeFavorites = string(flows.ModeFavorites)
 )
 
 // browseData drives the catalogue page in both its modes.
@@ -159,9 +137,41 @@ type browseData struct {
 	Caps Capabilities
 }
 
-// ShowingArtists reports whether the paging list holds artists. Drilling into an
-// artist shows songs, so the mode alone is not enough to decide.
-func (b browseData) ShowingArtists() bool { return b.Mode == modeArtists && b.ArtistID == 0 }
+// request is the list this state asks package flows for.
+func (b browseData) request() flows.BrowseRequest {
+	return flows.BrowseRequest{
+		Mode: flows.Mode(b.Mode), Text: b.Query, LanType: b.LanType, Letter: b.Letter,
+		ArtistID: b.ArtistID, FolderID: b.FolderID, Offset: b.Offset, Limit: b.Limit,
+	}
+}
+
+// words holds the sentences for this list.
+func (b browseData) words() flows.Browse {
+	out := flows.Browse{BrowseRequest: b.request(), Artist: b.Artist, Folder: b.Folder, Total: b.Total}
+	out.Word(b.Lang)
+	return out
+}
+
+// fill takes what was read into the page's data.
+func (b *browseData) fill(read flows.Browse) {
+	b.ArtistID, b.FolderID = read.ArtistID, read.FolderID
+	b.Artist, b.Folder, b.Languages = read.Artist, read.Folder, read.Languages
+	b.Total, b.NextOffset, b.HasMore = read.Total, read.NextOffset, read.HasMore
+	b.Favorited = map[int]bool{}
+	for _, song := range read.Songs {
+		b.Songs = append(b.Songs, song.Song)
+		b.Favorited[song.ID] = song.Favorite
+	}
+	for _, a := range read.Artists {
+		b.Artists = append(b.Artists, a.Artist)
+	}
+	for _, f := range read.Folders {
+		b.Folders = append(b.Folders, f.Folder)
+	}
+}
+
+// ShowingArtists reports whether the paging list holds artists.
+func (b browseData) ShowingArtists() bool { return b.request().ShowingArtists() }
 
 // QueryFor returns the search text belonging to a mode.
 func (b browseData) QueryFor(mode string) string {
@@ -172,7 +182,7 @@ func (b browseData) QueryFor(mode string) string {
 }
 
 // ShowingFolders reports whether the list holds folders rather than songs.
-func (b browseData) ShowingFolders() bool { return b.Mode == modeFavorites && b.FolderID == 0 }
+func (b browseData) ShowingFolders() bool { return b.request().ShowingFolders() }
 
 // InFolder reports whether one favorites folder is open. Sync belongs here too,
 // and knowing which folder means it can go straight to that folder's code
@@ -180,48 +190,10 @@ func (b browseData) ShowingFolders() bool { return b.Mode == modeFavorites && b.
 func (b browseData) InFolder() bool { return b.Mode == modeFavorites && b.FolderID != 0 }
 
 // UsesLanguage reports whether the language filter applies to this list.
-//
-// It does not to favorites. A song is in a folder because someone put it there,
-// so hiding it because a language was chosen on another tab is surprising — and
-// the folder list could not honour the filter anyway, since the favorites
-// database holds song ids and nothing else. The counts then disagreed: a row
-// saying twelve songs opened showing three.
-func (b browseData) UsesLanguage() bool { return b.Mode != modeFavorites }
+func (b browseData) UsesLanguage() bool { return b.request().UsesLanguage() }
 
-// UsesLetter reports whether the initial-letter filter belongs here: the two
-// long lists, and only at their top level.
-//
-// Those are the ones an alphabet helps with — eleven thousand songs and three
-// and a half thousand artists. One performer's songs and one folder's contents
-// are already short enough to read, and the folder list never reaches the
-// catalogue at all, so it has no AlphaIndex to filter on.
-func (b browseData) UsesLetter() bool {
-	if b.ArtistID != 0 || b.FolderID != 0 {
-		return false
-	}
-	return b.Mode == modeSongs || b.Mode == modeArtists
-}
-
-// activeLetter is the letter actually narrowing this list, which is not the
-// same as the one being remembered: the choice survives a visit into an artist
-// or a folder, where it does not apply. Anything explaining the list to the
-// reader has to ask this rather than reading Letter, or an empty artist page
-// blames a letter that was never in force.
-func (b browseData) activeLetter() string {
-	if !b.UsesLetter() {
-		return ""
-	}
-	return b.Letter
-}
-
-// letterPhrase names the active bucket the way a sentence needs it. Only the
-// digit bucket differs from the value itself, and "0" is not what it means.
-func (b browseData) letterPhrase() string {
-	if b.activeLetter() == "0" {
-		return b.Lang.T("a digit")
-	}
-	return b.activeLetter()
-}
+// UsesLetter reports whether the initial-letter filter belongs here.
+func (b browseData) UsesLetter() bool { return b.request().UsesLetter() }
 
 // IsFavorite reports whether a song is filed in any folder.
 func (b browseData) IsFavorite(id int) bool { return b.Favorited[id] }
@@ -230,35 +202,11 @@ func (b browseData) IsFavorite(id int) bool { return b.Favorited[id] }
 func (b browseData) Is(mode string) bool { return b.Mode == mode }
 
 // Placeholder adapts the search box to what is being listed.
-func (b browseData) Placeholder() string {
-	l := b.Lang
-	if b.ArtistID != 0 {
-		return l.T("Search within %s", b.Artist.Name)
-	}
-	if b.FolderID != 0 {
-		return l.T("Search within %s", b.Folder.Name)
-	}
-	switch b.Mode {
-	case modeArtists:
-		return l.T("Search artists")
-	case modeFavorites:
-		return l.T("Search folders")
-	default:
-		return l.T("Song title or number")
-	}
-}
+func (b browseData) Placeholder() string { return b.words().Placeholder }
 
 // CountText is the match count, shown beside the language filter rather than on
 // a line of its own — it is one short phrase and was costing a whole row.
-func (b browseData) CountText() string {
-	switch {
-	case b.ShowingArtists():
-		return b.Lang.N(b.Total, "%d artist", "%d artists")
-	case b.ShowingFolders():
-		return b.Lang.N(b.Total, "%d folder", "%d folders")
-	}
-	return b.Lang.N(b.Total, "%d song", "%d songs")
-}
+func (b browseData) CountText() string { return b.words().CountText }
 
 // IsEmpty reports whether the list has no rows, whichever of the three kinds
 // of row it is showing.
@@ -273,49 +221,7 @@ func (b browseData) IsEmpty() bool {
 }
 
 // EmptyText is what a list with no rows says instead.
-//
-// Assembled here rather than branched in the template, for the same reason
-// CountText and Placeholder are: it is a sentence, and once the letter filter
-// joined the search box there were three kinds of list and four reasons each
-// could come up empty. Nested {{if}}s that deep stop being readable, and a
-// sentence is the one thing worth testing directly.
-func (b browseData) EmptyText() string {
-	l, q := b.Lang, b.Query
-	letter := b.activeLetter()
-	switch {
-	case b.ShowingFolders():
-		if q != "" {
-			return l.T("No folders match “%s”.", q)
-		}
-		return l.T("No folders yet.")
-
-	case b.ShowingArtists():
-		switch {
-		case q != "" && letter != "":
-			return l.T("No artists starting with %s match “%s”.", b.letterPhrase(), q)
-		case q != "":
-			return l.T("No artists match “%s”.", q)
-		case letter != "":
-			return l.T("No artists start with %s.", b.letterPhrase())
-		}
-		// Only a language filter can empty the whole artist list, and saying so
-		// would be guessing at the cause.
-		return l.T("No artists here.")
-
-	// An empty folder is worth its own words: it is the one case with an
-	// obvious next step rather than a filter to loosen.
-	case b.FolderID != 0 && q == "":
-		return l.T("This folder is empty. Star a song to file it here.")
-
-	case q != "" && letter != "":
-		return l.T("No songs starting with %s match “%s”.", b.letterPhrase(), q)
-	case q != "":
-		return l.T("Nothing matches “%s”.", q)
-	case letter != "":
-		return l.T("No songs start with %s.", b.letterPhrase())
-	}
-	return l.T("No songs here.")
-}
+func (b browseData) EmptyText() string { return b.words().EmptyText }
 
 // QueryString rebuilds the browse URL for paging and mode links.
 func (b browseData) QueryString(offset int) string {
@@ -344,76 +250,23 @@ func (b browseData) QueryString(offset int) string {
 	return v.Encode()
 }
 
-type queueData struct {
-	Entries []queueEntry
-	Total   int
-	// Offline is true when there is no session to ask for the list.
-	Offline bool
-	// Pending is true while no list has arrived yet, so the page can say it is
-	// loading rather than claim the queue is empty.
-	Pending bool
-	Caps    Capabilities
-}
-
-type queueEntry struct {
-	Position int
-	EntryID  string
-	SongID   string
-	// Title is empty for a song the catalogue does not know; the template
-	// names it by number instead.
-	Title  string
-	Artist string
-	// By names the client that reserved it, which the device records per entry.
-	By string
-	// FavID is SongID as a number, for the favorites star; zero when the id
-	// is not a number, and then the star is left out.
-	FavID int
-	// Fav reports whether the song is filed in any favorites folder.
-	Fav bool
-}
+// queueData and queueEntry drive the Queue page.
+type (
+	queueData  = flows.QueueList
+	queueEntry = flows.QueuedSong
+)
 
 // bannerData drives the connection strip at the top of every page.
 type bannerData struct {
 	Online     bool
 	DeviceAddr string
-	Reason     string
-}
-
-func (s *Server) playerData(st *Status) playerData {
-	d := playerData{Online: s.dev.Online(), Caps: s.dev.Capabilities()}
-	if st == nil {
-		return d
-	}
-	d.Title, d.Artist, d.SongID = st.Title, "", st.SongID
-	d.Next = st.Next
-	d.Position = formatDuration(st.Position)
-	d.Key, d.Tempo, d.Volume, d.Mic, d.Echo = st.Key, st.Tempo, st.Volume, st.Mic, st.Echo
-	d.Lyrics = st.Lyrics
-	d.HasSong = st.Title != ""
-
-	// The status carries the song name but not the artist, so fill it in from
-	// the catalogue.
-	if id, err := strconv.Atoi(st.SongID); err == nil && id > 0 {
-		d.FavID = id
-		d.Fav = s.isFavorite(context.Background(), id)
-	}
-	if s.cat() != nil && st.SongID != "" {
-		if id, err := strconv.Atoi(st.SongID); err == nil {
-			if song, err := s.cat().Song(context.Background(), id); err == nil {
-				d.Artist = song.Artist
-				if d.Title == "" {
-					d.Title = song.Title
-				}
-			}
-		}
-	}
-	return d
+	Reason     flows.Reason
 }
 
 func (s *Server) now(w http.ResponseWriter, r *http.Request) {
 	s.page(w, r, "now.html", pageData{
 		Title:  langOf(r).T("Now Playing"),
-		Player: s.playerData(s.dev.Status()),
+		Player: s.steps(r).Now(r.Context()),
 	})
 }
 
@@ -424,7 +277,7 @@ func (s *Server) playerFragment(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/now", http.StatusSeeOther)
 		return
 	}
-	s.fragment(w, r, "_player.html", s.playerData(s.dev.Status()))
+	s.fragment(w, r, "_player.html", s.steps(r).Now(r.Context()))
 }
 
 // isHTMX reports whether the request came from htmx rather than the address bar.
@@ -628,15 +481,8 @@ func (s *Server) recallBrowse(r *http.Request) browseData {
 
 // normalizeLetter accepts only what the letter select can produce, so a
 // hand-edited URL or a stale cookie cannot put anything else into the state
-// that gets echoed back into the page. Validation is catalog's, since it owns
-// the bucket numbering.
-func normalizeLetter(s string) string {
-	s = strings.ToUpper(strings.TrimSpace(s))
-	if catalog.AlphaIndexFor(s) == 0 {
-		return ""
-	}
-	return s
-}
+// that gets echoed back into the page.
+func normalizeLetter(s string) string { return flows.NormalizeLetter(s) }
 
 // letterParam reads the letter select.
 //
@@ -731,37 +577,12 @@ func (s *Server) browse(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	langs, err := s.cat().Languages(r.Context())
+	read, err := s.steps(r).Browse(r.Context(), data.request())
 	if err != nil {
-		s.logger.Error("listing languages", "error", err)
-	}
-	data.Languages = langs
-
-	if data.ArtistID != 0 {
-		if a, err := s.cat().Artist(r.Context(), data.ArtistID); err == nil {
-			data.Artist = a
-		} else {
-			// The artist went away; fall back to the full list rather than an error.
-			s.logger.Warn("unknown artist", "id", data.ArtistID, "error", err)
-			data.ArtistID = 0
-		}
-	}
-
-	if data.FolderID != 0 {
-		if f, err := s.favs.Folder(r.Context(), data.FolderID); err == nil {
-			data.Folder = f
-		} else {
-			// Another phone may have deleted it while this one was looking at
-			// it. Fall back to the folder list rather than an error.
-			s.logger.Warn("unknown folder", "id", data.FolderID, "error", err)
-			data.FolderID = 0
-		}
-	}
-
-	if err := s.loadBrowse(r, &data); err != nil {
 		s.fail(w, r, err)
 		return
 	}
+	data.fill(read)
 
 	// htmx asks for a fragment when typing (the list), paging (just the next
 	// rows, which the Load more button swaps in place of itself), or switching
@@ -796,123 +617,24 @@ func (s *Server) browse(w http.ResponseWriter, r *http.Request) {
 		s.fragment(w, r, "_rows.html", data)
 		return
 	}
-	s.page(w, r, "browse.html", pageData{Title: data.title(), Browse: data})
+	s.page(w, r, "browse.html", pageData{Title: read.Title, Browse: data})
 }
 
-func (b browseData) title() string {
-	if b.ArtistID != 0 {
-		return b.Artist.Name
+// steps is package flows at work on this server's machine and databases, in
+// the language of a request.
+func (s *Server) steps(r *http.Request) flows.Flows { return s.stepsIn(langOf(r)) }
+
+func (s *Server) stepsIn(lang i18n.Lang) flows.Flows {
+	return flows.Flows{
+		Backend: s.dev, Songs: s.cat(), Favorites: s.favs,
+		AllowFolderDelete: s.allowFolderDelete,
+		NameFile:          s.nameFile, AppName: s.appName, Updates: s.updates,
+		Lang: lang, Logger: s.logger,
 	}
-	if b.FolderID != 0 {
-		return b.Folder.Name
-	}
-	switch b.Mode {
-	case modeArtists:
-		return b.Lang.T("Artists")
-	case modeFavorites:
-		return b.Lang.T("Favorites")
-	default:
-		return b.Lang.T("Songs")
-	}
-}
-
-// matchFolders filters the folder list by the search box. Folders are few
-// enough that this is cheaper than a query, and it keeps folder search
-// case-insensitive like everything else.
-func matchFolders(folders []favorites.Folder, query string) []favorites.Folder {
-	query = strings.TrimSpace(query)
-	if query == "" {
-		return folders
-	}
-	var out []favorites.Folder
-	for _, f := range folders {
-		if strings.Contains(strings.ToUpper(f.Name), strings.ToUpper(query)) {
-			out = append(out, f)
-		}
-	}
-	return out
-}
-
-// loadBrowse fills in whichever list the current mode calls for.
-func (s *Server) loadBrowse(r *http.Request, data *browseData) error {
-	q := catalog.Query{
-		Text: data.Query, LanType: data.LanType, ArtistID: data.ArtistID,
-		Offset: data.Offset, Limit: data.Limit,
-		// A song search never widens to the performer's name: the Artists mode
-		// does that, and inside one artist it would match every one of their
-		// songs regardless of the query.
-		MatchArtist: false,
-	}
-
-	// Inside a folder the catalogue does the searching, filtering and paging —
-	// it just works over the set of ids the favorites database supplies. Note
-	// the empty slice is preserved rather than normalised to nil: an empty
-	// folder must find nothing, not everything.
-	if data.FolderID != 0 {
-		ids, err := s.favs.SongIDs(r.Context(), data.FolderID)
-		if err != nil {
-			return err
-		}
-		if ids == nil {
-			ids = []int{}
-		}
-		q.IDs = ids
-	}
-
-	// Favorites ignore the language filter. data.LanType is deliberately left
-	// alone so the choice survives the visit and is still there on the way back
-	// to Songs; only the query drops it.
-	if !data.UsesLanguage() {
-		q.LanType = 0
-	}
-
-	// The letter, on the same terms and for the same reason: activeLetter is
-	// empty wherever the control is not on screen, so a list can never be
-	// narrowed by something with no visible switch. data.Letter itself is left
-	// alone like data.LanType, so the choice is still there when you come back
-	// out of an artist.
-	q.Alpha = catalog.AlphaIndexFor(data.activeLetter())
-
-	var n int
-	switch {
-	case data.ShowingFolders():
-		folders, err := s.favs.Folders(r.Context())
-		if err != nil {
-			return err
-		}
-		folders = matchFolders(folders, data.Query)
-		data.Folders, data.Total, n = folders, len(folders), len(folders)
-
-	case data.ShowingArtists():
-		artists, total, err := s.cat().SearchArtists(r.Context(), q)
-		if err != nil {
-			return err
-		}
-		data.Artists, data.Total, n = artists, total, len(artists)
-
-	default:
-		songs, total, err := s.cat().Search(r.Context(), q)
-		if err != nil {
-			return err
-		}
-		data.Songs, data.Total, n = songs, total, len(songs)
-
-		ids := make([]int, len(songs))
-		for i, sg := range songs {
-			ids[i] = sg.ID
-		}
-		if data.Favorited, err = s.favs.FavoritedIDs(r.Context(), ids); err != nil {
-			return err
-		}
-	}
-
-	data.NextOffset = data.Offset + n
-	data.HasMore = !data.ShowingFolders() && data.NextOffset < data.Total
-	return nil
 }
 
 func (s *Server) queuePage(w http.ResponseWriter, r *http.Request) {
-	s.page(w, r, "queue.html", pageData{Title: langOf(r).T("Queue"), Queue: s.cachedQueue(r.Context())})
+	s.page(w, r, "queue.html", pageData{Title: langOf(r).T("Queue"), Queue: s.steps(r).Queue(r.Context())})
 	s.refreshQueue()
 }
 
@@ -921,226 +643,58 @@ func (s *Server) queueFragment(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/queue", http.StatusSeeOther)
 		return
 	}
-	s.fragment(w, r, "_queue.html", s.cachedQueue(r.Context()))
+	s.fragment(w, r, "_queue.html", s.steps(r).Queue(r.Context()))
 	s.refreshQueue()
 }
 
-// cachedQueue renders whatever list the device last sent, without asking for a
-// new one.
-//
-// Querying takes about two seconds — the device seems to emit the reserved list
-// on its own cadence rather than on demand — so blocking a page load on it made
-// the Queue tab feel broken. It pushes the list unprompted as well, so the cache
-// is usually current anyway.
-func (s *Server) cachedQueue(ctx context.Context) queueData {
-	if !s.dev.Online() {
-		return queueData{Offline: true}
-	}
-	q := s.dev.Queue()
-	if q == nil {
-		return queueData{Pending: true}
-	}
-	return s.describeQueue(ctx, q)
-}
-
-// refreshQueue asks the device for the list in the background and publishes it
-// when it arrives, so the page updates itself rather than making the reader wait.
-func (s *Server) refreshQueue() {
-	if !s.refreshing.CompareAndSwap(false, true) {
-		return // one in flight is enough
-	}
-	go func() {
-		defer s.refreshing.Store(false)
-
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-
-		if err := s.dev.RefreshQueue(ctx); err != nil {
-			s.logger.Debug("queue refresh failed", "error", err)
-			return
-		}
-		// The reply arrives through OnQueue, which publishes it.
-	}()
-}
+// refreshQueue asks the device for the list in the background, so the page
+// updates itself rather than making the reader wait. The reply arrives through
+// OnQueue, which publishes it.
+func (s *Server) refreshQueue() { s.refresher.Refresh(s.dev, s.logger) }
 
 // PublishQueue pushes a new reserved list to every connected browser.
 func (s *Server) PublishQueue(q *Queue) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	s.publish(eventQueue, "_queue.html", s.describeQueue(ctx, q))
+	s.publish(eventQueue, "_queue.html", s.stepsIn(i18n.English).DescribeQueue(ctx, q))
 	s.publish(eventQueueCount, "_queuecount.html", q.Total)
-}
-
-// describeQueue joins the queue's song ids against the catalogue, since the
-// unit's reserved list carries nothing but numbers.
-func (s *Server) describeQueue(ctx context.Context, q *Queue) queueData {
-	out := queueData{Total: q.Total, Caps: s.caps()}
-
-	ids := make([]int, 0, len(q.Entries))
-	for _, e := range q.Entries {
-		if id, err := strconv.Atoi(e.SongID); err == nil {
-			ids = append(ids, id)
-		}
-	}
-	var titles map[int]catalog.Song
-	if s.cat() != nil {
-		titles, _ = s.cat().Songs(ctx, ids)
-	}
-	// A failed lookup leaves every star empty, which is no worse than a
-	// queue without stars; tapping one still opens the picker with the truth.
-	favorited, err := s.favs.FavoritedIDs(ctx, ids)
-	if err != nil {
-		s.logger.Error("reading favorites for the queue", "error", err)
-	}
-
-	for i, e := range q.Entries {
-		entry := queueEntry{Position: q.Start + i + 1, EntryID: e.EntryID, SongID: e.SongID, By: e.By}
-		if id, err := strconv.Atoi(e.SongID); err == nil {
-			if id > 0 {
-				entry.FavID, entry.Fav = id, favorited[id]
-			}
-			if song, ok := titles[id]; ok {
-				entry.Title, entry.Artist = song.Title, song.Artist
-			}
-		}
-		out.Entries = append(out.Entries, entry)
-	}
-	return out
-}
-
-// interactiveTimeout bounds a single button press.
-//
-// A command normally round-trips in about 250ms, so anything past this is the
-// device not answering. The cost of waiting longer is not just a slow button: a
-// browser opens only about six connections per host and the event stream holds
-// one of them permanently, so a handful of clicks at an unresponsive device ties
-// up the rest. Once they are gone even a plain tab-bar navigation has to wait
-// for one to free, which is why the whole UI appeared to lock up rather than
-// just the button that was pressed.
-const interactiveTimeout = 3 * time.Second
-
-// deviceCtx bounds a device command and detaches it from the browser request.
-//
-// Detaching matters: tying the command to r.Context() means navigating away, or
-// htmx replacing an in-flight request, cancels a command the user asked for. A
-// press of Play should reach the device whether or not its reply is still
-// wanted.
-func deviceCtx() (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), interactiveTimeout)
 }
 
 // control handles the transport and audio buttons. Every action returns the
 // refreshed player fragment so the UI reflects the device, not a guess.
 func (s *Server) control(w http.ResponseWriter, r *http.Request) {
-	action := r.PathValue("action")
-	amount := atoiDefault(r.FormValue("v"), 0)
-
-	ctx, cancel := deviceCtx()
-	defer cancel()
-
-	err := s.dev.Control(ctx, action, amount, atoiDefault(r.FormValue("mic"), 1))
-	// A missing echo is not a failure the user should see: returning an error
-	// here left the button looking dead, because htmx does not swap on a non-2xx
-	// response. Only a genuinely broken connection is worth reporting.
-	if err != nil && !errors.Is(err, ErrNotAcknowledged) {
+	now, err := s.steps(r).Control(r.Context(), r.PathValue("action"),
+		atoiDefault(r.FormValue("v"), 0), atoiDefault(r.FormValue("mic"), 1))
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	if err != nil {
-		s.logger.Debug("no echo for control command", "action", action, "error", err)
-	}
-
-	// Give the device a moment to report the new state before re-rendering.
-	time.Sleep(150 * time.Millisecond)
-	s.fragment(w, r, "_player.html", s.playerData(s.dev.Status()))
+	s.fragment(w, r, "_player.html", now)
 }
 
 // songAction queues or plays a song.
 func (s *Server) songAction(w http.ResponseWriter, r *http.Request) {
-	id, action := r.PathValue("id"), r.PathValue("action")
-	if _, err := strconv.Atoi(id); err != nil {
-		s.fail(w, r, fmt.Errorf("bad song id %q", id))
-		return
-	}
-	lang := langOf(r)
-
-	ctx, cancel := deviceCtx()
-	defer cancel()
-
-	err := s.dev.SongAction(ctx, action, id)
-
-	// Same reasoning as the transport controls: a late echo must not leave the
-	// button stuck. It is reported honestly though — the row says "sent" rather
-	// than "queued", because without the acknowledgement we do not know.
-	if err != nil && !errors.Is(err, ErrNotAcknowledged) {
+	done, err := s.steps(r).SongAction(r.Context(), r.PathValue("action"), r.PathValue("id"))
+	if err != nil {
 		s.fail(w, r, err)
-		withToast(w, toastBad, errorText(lang, err))
+		// A bad number in the address is nobody's button press.
+		if _, bad := strconv.Atoi(r.PathValue("id")); bad == nil {
+			withToast(w, toastBad, errorText(langOf(r), err))
+		}
 		return
-	}
-
-	label, level := actionLabel(lang, action), toastGood
-	acked := err == nil
-	if !acked {
-		s.logger.Debug("no echo for song command", "action", action, "song", id, "error", err)
-		label, level = lang.T("sent"), toastInfo
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	class := "done-chip"
-	if acked {
+	if done.Acknowledged {
 		class += " done-good"
 	}
-	fmt.Fprintf(w, `<span class="%s">%s</span>`, class, template.HTMLEscapeString(label))
+	fmt.Fprintf(w, `<span class="%s">%s</span>`, class, template.HTMLEscapeString(done.Label))
 
 	// Queueing something changes the list, so pull a fresh one for the Queue tab.
 	s.refreshQueue()
-
-	title := lang.T("Song %s", id)
-	if s.cat() != nil {
-		if n, err := strconv.Atoi(id); err == nil {
-			if song, err := s.cat().Song(r.Context(), n); err == nil {
-				title = song.Title
-			}
-		}
-	}
-	msg := actionMessage(lang, action, title)
-	if !acked {
-		msg = lang.T("%s (not acknowledged)", msg)
-	}
-	withToast(w, level, msg)
-}
-
-func actionLabel(lang i18n.Lang, action string) string {
-	switch action {
-	case "reserve":
-		return lang.T("queued")
-	case "request":
-		return lang.T("requested")
-	case "reserve-top":
-		return lang.T("next up")
-	case "play":
-		return lang.T("playing")
-	case "remove":
-		return lang.T("removed")
-	}
-	return lang.T("done")
-}
-
-func actionMessage(lang i18n.Lang, action, title string) string {
-	switch action {
-	case "reserve":
-		return lang.T("Queued: %s", title)
-	case "request":
-		return lang.T("Requested: %s", title)
-	case "reserve-top":
-		return lang.T("Playing next: %s", title)
-	case "play":
-		return lang.T("Now playing: %s", title)
-	case "remove":
-		return lang.T("Removed: %s", title)
-	}
-	return lang.T("Done: %s", title)
+	say(w, done.Said)
 }
 
 // stepperData and sliderData describe one control row.
@@ -1149,10 +703,6 @@ func actionMessage(lang i18n.Lang, action, title string) string {
 // (sending -1 twice goes from 0 to -2), while the volume controls take an *absolute* level that the device snaps
 // to a thirteen-position grid. Treating either like the other made the buttons
 // jump erratically or do nothing.
-// privacyURL is the folder that holds the privacy policy, one file per
-// language.
-const privacyURL = "https://github.com/rrgmc/ck-karaoke/blob/master/docs/"
-
 type stepperData struct {
 	Label, Action, Reset string
 	Value, Up, Down      int
@@ -1193,18 +743,23 @@ func templateFuncs(lang i18n.Lang) template.FuncMap {
 		// The one URL that points outside the app. A helper rather than a
 		// string built in the template, because the query has to be
 		// percent-encoded and a template has no way to do that.
-		"ytSearch": youtubeSearch,
-		"privacyURL": func() string {
-			if lang == i18n.Portuguese {
-				return privacyURL + "PRIVACY.pt-BR.md"
-			}
-			return privacyURL + "PRIVACY.md"
+		"ytSearch":   youtubeSearch,
+		"privacyURL": func() string { return flows.PrivacyURL(lang) },
+		"requeststate": func(state string, position int) string {
+			return flows.RequestStateText(lang, state, position)
 		},
+		"level": func(level string) string { return flows.LevelText(lang, level) },
 		"star": func(id int, on, oob bool) starData {
 			return starData{ID: id, On: on, OOB: oob}
 		},
-		"banner": func(online bool, addr, reason string) bannerData {
+		"banner": func(online bool, addr string, reason flows.Reason) bannerData {
 			return bannerData{Online: online, DeviceAddr: addr, Reason: reason}
+		},
+		"offline": func(reason flows.Reason, addr string) string {
+			return flows.OfflineText(lang, reason, addr)
+		},
+		"connection": func(online bool) flows.Connection {
+			return flows.ConnectionOf(lang, online, "", nil)
 		},
 		// modes drives the browse toggle. An ordered slice of pairs keeps the
 		// buttons in a fixed order, which a map would not.
@@ -1234,28 +789,16 @@ func templateFuncs(lang i18n.Lang) template.FuncMap {
 		},
 		"stepper": func(label, action string, value, lo, hi int, reset string) stepperData {
 			// Key and tempo take a delta, so the buttons always carry ±1
-			// regardless of where the control currently sits. They are still
-			// disabled at the ends so a press cannot run past the range.
-			up, down := 1, -1
-			if value >= hi {
-				up = 0
-			}
-			if value <= lo {
-				down = 0
-			}
+			// regardless of where the control currently sits.
+			down, up := flows.ShiftMoves(value, lo, hi)
 			return stepperData{
 				Label: label, Action: action, Reset: reset, Value: value,
 				Up: up, Down: down,
 			}
 		},
 		"slider": func(label, action string, value int, mic string) sliderData {
-			// Volumes are absolute and quantised, so each button carries the
-			// level one grid position away from what the device reports.
-			return sliderData{
-				Label: label, Action: action, Mic: mic, Value: value,
-				Up:   protocol.VolumeNudge(value, +1),
-				Down: protocol.VolumeNudge(value, -1),
-			}
+			down, up := flows.VolumeMoves(value)
+			return sliderData{Label: label, Action: action, Mic: mic, Value: value, Up: up, Down: down}
 		},
 		"add": func(a, b int) int { return a + b },
 		"signed": func(n int) string {
@@ -1265,11 +808,6 @@ func templateFuncs(lang i18n.Lang) template.FuncMap {
 			return strconv.Itoa(n)
 		},
 	}
-}
-
-func formatDuration(d time.Duration) string {
-	d = d.Round(time.Second)
-	return fmt.Sprintf("%d:%02d", int(d.Minutes()), int(d.Seconds())%60)
 }
 
 func atoiDefault(s string, def int) int {

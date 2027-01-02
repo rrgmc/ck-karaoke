@@ -11,6 +11,7 @@ or any of the apps.
 | `favorites` | favorites folders (SQLite) |
 | `favorites/qrshare` | one folder as a numeric QR code |
 | `favorites/xmlbackup` | every folder as an XML backup file |
+| `flows` | what the apps do, step by step, without a screen: the backends, browsing, the queue, the player, favorites, settings, and the sentences |
 | `webui` | the web UI: handlers, templates, static assets, event stream |
 | `server` | assembles the whole server from a `Config` |
 | `updates` | tells when a newer release of one of the apps is out |
@@ -34,6 +35,12 @@ if err := c.Reserve(ctx, "19535"); err != nil {
     return err
 }
 ```
+
+## Names that moved to `flows`
+
+The backend types and `Device` are in `flows`. `webui` keeps their names as
+aliases, so `webui.Backend` and `flows.Backend` are the same type. New code uses
+`flows`.
 
 ## The RakNet fork
 

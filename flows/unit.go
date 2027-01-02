@@ -1,4 +1,4 @@
-package webui
+package flows
 
 import (
 	"context"
@@ -10,26 +10,39 @@ import (
 	"github.com/rrgmc/ck-karaoke/protocol"
 )
 
-// UnitBackend drives the pages from a RakNet session to the unit.
-func UnitBackend(dev *Device) Backend { return unitBackend{dev} }
+// Unit is the karaoke unit as a Backend, over a RakNet session.
+type Unit struct{ dev *Device }
 
-type unitBackend struct{ dev *Device }
+// NewUnit drives the steps from a RakNet session to the unit.
+func NewUnit(dev *Device) Unit { return Unit{dev} }
 
-func (u unitBackend) Online() bool     { return u.dev.Online() }
-func (u unitBackend) Addr() string     { return u.dev.Addr() }
-func (u unitBackend) LastError() error { return u.dev.LastError() }
+// Device is the session behind the unit.
+func (u Unit) Device() *Device { return u.dev }
 
-func (u unitBackend) Status() *Status { return unitStatus(u.dev.Status()) }
-func (u unitBackend) Queue() *Queue   { return unitQueue(u.dev.LastQueue()) }
+// DeviceOf returns the RakNet session behind a backend, or nil when the
+// backend is not the unit.
+func DeviceOf(b Backend) *Device {
+	if u, ok := b.(interface{ Device() *Device }); ok {
+		return u.Device()
+	}
+	return nil
+}
 
-func (u unitBackend) RefreshQueue(ctx context.Context) error {
+func (u Unit) Online() bool     { return u.dev.Online() }
+func (u Unit) Addr() string     { return u.dev.Addr() }
+func (u Unit) LastError() error { return u.dev.LastError() }
+
+func (u Unit) Status() *Status { return unitStatus(u.dev.Status()) }
+func (u Unit) Queue() *Queue   { return unitQueue(u.dev.LastQueue()) }
+
+func (u Unit) RefreshQueue(ctx context.Context) error {
 	return u.dev.Do(func(c *client.Client) error {
 		_, err := c.Queue(ctx, 0, 50)
 		return err
 	})
 }
 
-func (u unitBackend) Control(ctx context.Context, action string, amount, mic int) error {
+func (u Unit) Control(ctx context.Context, action string, amount, mic int) error {
 	return unitAck(u.dev.Do(func(c *client.Client) error {
 		switch action {
 		case "pause":
@@ -64,7 +77,7 @@ func (u unitBackend) Control(ctx context.Context, action string, amount, mic int
 	}))
 }
 
-func (u unitBackend) SongAction(ctx context.Context, action, songID string) error {
+func (u Unit) SongAction(ctx context.Context, action, songID string) error {
 	return unitAck(u.dev.Do(func(c *client.Client) error {
 		switch action {
 		case "reserve":
@@ -83,7 +96,7 @@ func (u unitBackend) SongAction(ctx context.Context, action, songID string) erro
 
 // EntryAction moves or removes a queued song. The unit's queue has no entry
 // ids, but it holds each song at most once, so the song id serves as one.
-func (u unitBackend) EntryAction(ctx context.Context, action, songID string) error {
+func (u Unit) EntryAction(ctx context.Context, action, songID string) error {
 	err := u.dev.Do(func(c *client.Client) error {
 		switch action {
 		case "up":
@@ -105,17 +118,17 @@ func (u unitBackend) EntryAction(ctx context.Context, action, songID string) err
 }
 
 // Capabilities are the unit's: queued songs are moved and removed by song id.
-func (u unitBackend) Capabilities() Capabilities { return Capabilities{EntryIDs: true} }
+func (u Unit) Capabilities() Capabilities { return Capabilities{EntryIDs: true} }
 
-func (u unitBackend) OnStatus(fn func(*Status)) {
+func (u Unit) OnStatus(fn func(*Status)) {
 	u.dev.OnStatus(func(st *protocol.Status) { fn(unitStatus(st)) })
 }
 
-func (u unitBackend) OnQueue(fn func(*Queue)) {
+func (u Unit) OnQueue(fn func(*Queue)) {
 	u.dev.OnQueue(func(q *protocol.Queue) { fn(unitQueue(q)) })
 }
 
-func (u unitBackend) OnConnection(fn func(online bool, reason error)) {
+func (u Unit) OnConnection(fn func(online bool, reason error)) {
 	u.dev.OnConnection(fn)
 }
 
@@ -128,7 +141,7 @@ func unitAck(err error) error {
 	if err == nil {
 		return nil
 	}
-	// interactiveTimeout is shorter than the client's own echo timer, so in
+	// The time limit of a step is shorter than the client's own echo timer, so in
 	// practice the deadline is what fires; match it directly rather than relying
 	// on the wording that carries it.
 	if errors.Is(err, context.DeadlineExceeded) || strings.Contains(err.Error(), "timed out waiting for echo") {

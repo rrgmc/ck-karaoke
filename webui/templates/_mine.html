@@ -19,7 +19,7 @@
   <li class="song-row">
     <div class="song-name">{{if .Title}}{{.Title}}{{else}}{{t "Song %s" .SongID}}{{end}}</div>
     <div class="song-line">
-      <div class="song-sub">{{.Artist}} <span class="request-state">{{template "_requeststate" .}}</span></div>
+      <div class="song-sub">{{.Artist}} <span class="request-state">{{requeststate .State .Position}}</span></div>
       {{/* Every request keeps its star, a sung one most of all: liking a
            song after singing it is the usual reason to file it. A song asked
            for twice gives two stars with one id, and htmx swaps every match
@@ -42,14 +42,4 @@
 <p class="empty">{{t "No songs yet. Tap + beside a song to ask for it."}}</p>
 {{end}}
 {{end}}
-{{end}}
-
-{{/* Where one request stands, in words. */}}
-{{define "_requeststate"}}
-{{- if eq .State "queued"}}{{if .Position}}{{t "in the queue, number %d" .Position}}{{else}}{{t "in the queue"}}{{end}}
-{{- else if eq .State "waiting"}}{{t "waiting for the host"}}
-{{- else if eq .State "played"}}{{t "sung"}}
-{{- else if eq .State "declined"}}{{t "declined"}}
-{{- else if eq .State "withdrawn"}}{{t "withdrawn"}}
-{{- else}}{{.State}}{{end -}}
 {{end}}

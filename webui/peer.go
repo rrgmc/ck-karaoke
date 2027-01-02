@@ -10,6 +10,7 @@ import (
 	"github.com/rrgmc/ck-karaoke/favorites"
 	"github.com/rrgmc/ck-karaoke/favorites/qrshare"
 	"github.com/rrgmc/ck-karaoke/favorites/xmlbackup"
+	"github.com/rrgmc/ck-karaoke/flows"
 )
 
 // CK Karaoke and CK Queue Remote keep separate favorites on a phone. These
@@ -58,10 +59,6 @@ func (in *incoming) take() *xmlbackup.Favorites {
 	return b
 }
 
-// errNothingIncoming is what the confirm page says when nothing was sent, or
-// it was already imported.
-var errNothingIncoming = errors.New("nothing was received")
-
 // backupIncomingPost holds a backup the port posts as the request body.
 //
 // The answer is 204 whether or not the file parses. The port opens the
@@ -89,7 +86,7 @@ func (s *Server) backupIncoming(w http.ResponseWriter, r *http.Request) {
 	case err != nil:
 		data.Err = errorText(langOf(r), err)
 	case backup == nil:
-		data.Err = errorText(langOf(r), errNothingIncoming)
+		data.Err = errorText(langOf(r), flows.ErrNothingIncoming)
 	default:
 		data.Incoming = backup
 	}
@@ -108,9 +105,8 @@ func (s *Server) backupIncomingImport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	data := backupData{Back: "/favorites/backup"}
-	result, err := s.restoreAll(r.Context(), *backup)
+	result, err := s.steps(r).Restore(r.Context(), *backup)
 	if err != nil {
-		s.logger.Error("importing favorites from the other app", "error", err)
 		data.Err = errorText(langOf(r), err)
 		data.Incoming = backup
 		s.incoming.set(backup, nil)
@@ -120,9 +116,6 @@ func (s *Server) backupIncomingImport(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	s.logger.Info("imported favorites from the other app",
-		"folders", result.Folders, "created", result.Created,
-		"read", result.Read, "added", result.Added, "unknown", result.Unknown)
 	data.Result = &result
 	s.page(w, r, "backup_done.html", pageData{Title: langOf(r).T("Restored"), Backup: data})
 }
@@ -146,26 +139,19 @@ func (s *Server) folderIncoming(w http.ResponseWriter, r *http.Request) {
 	title := langOf(r).T("Received")
 
 	code := r.FormValue("code")
-	scanned, err := qrshare.Decode(code)
+	read, err := s.steps(r).ReadCode(ctx, code)
 	if err != nil {
 		data.Err = errorText(langOf(r), err)
 		s.page(w, r, "sync_incoming.html", pageData{Title: title, Sync: data})
 		return
 	}
-	data.Scanned, data.Raw = scanned, code
-
-	folders, err := s.favs.Folders(ctx)
-	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	data.Folders = folders
-	data.NewName = scanned.Name
-	for _, f := range folders {
-		if f.Name == scanned.Name {
-			data.Folder = f
-			data.NewName = ""
-			break
+	data.Raw, data.NewName = code, read.NewName
+	// It decoded just now.
+	data.Scanned, _ = qrshare.Decode(code)
+	for _, f := range read.Folders {
+		data.Folders = append(data.Folders, f.Folder)
+		if f.ID == read.FolderID {
+			data.Folder = f.Folder
 		}
 	}
 	s.page(w, r, "sync_incoming.html", pageData{Title: title, Sync: data})

@@ -12,8 +12,8 @@ import (
 	"time"
 
 	"github.com/rrgmc/ck-karaoke/catalog"
+	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/protocol"
-	"github.com/rrgmc/ck-karaoke/webui"
 )
 
 const (
@@ -24,7 +24,7 @@ const (
 	maxShift = 6
 )
 
-// Machine is the simulated karaoke machine. It implements webui.Backend.
+// Machine is the simulated karaoke machine. It implements flows.Backend.
 type Machine struct {
 	songs map[string]catalog.Song
 	name  string
@@ -33,18 +33,18 @@ type Machine struct {
 	current  string
 	paused   bool
 	position time.Duration
-	queue    []webui.QueueEntry
+	queue    []flows.QueueEntry
 	key      int
 	tempo    int
 	volume   int
 	mic      int
 	echo     int
 
-	onStatus func(*webui.Status)
-	onQueue  func(*webui.Queue)
+	onStatus func(*flows.Status)
+	onQueue  func(*flows.Queue)
 }
 
-var _ webui.Backend = (*Machine)(nil)
+var _ flows.Backend = (*Machine)(nil)
 
 // New returns a machine that is playing a song, with two more in the queue.
 // name is shown beside the songs added from this app.
@@ -60,7 +60,7 @@ func New(name string) *Machine {
 		m.songs[strconv.Itoa(s.ID)] = s
 	}
 	m.current = strconv.Itoa(list[0].ID)
-	m.queue = []webui.QueueEntry{
+	m.queue = []flows.QueueEntry{
 		m.entry(strconv.Itoa(list[9].ID), "Ana"),
 		m.entry(strconv.Itoa(list[24].ID), "Leo"),
 	}
@@ -107,7 +107,7 @@ func (m *Machine) playNext() {
 }
 
 // unlockAndPublish releases the lock and reports the state, and the queue too
-// when it changed. The callbacks run without the lock, because the pages read
+// when it changed. The callbacks run without the lock, because the screens read
 // the state back from them.
 func (m *Machine) unlockAndPublish(queue bool) {
 	st, q := m.status(), m.queueNow()
@@ -121,9 +121,9 @@ func (m *Machine) unlockAndPublish(queue bool) {
 	}
 }
 
-// status is the state the pages show. The caller holds the lock.
-func (m *Machine) status() *webui.Status {
-	st := &webui.Status{
+// status is the state the screens show. The caller holds the lock.
+func (m *Machine) status() *flows.Status {
+	st := &flows.Status{
 		Key: m.key, Tempo: m.tempo, Volume: m.volume, Mic: m.mic, Echo: m.echo,
 	}
 	if len(m.queue) > 0 {
@@ -139,12 +139,12 @@ func (m *Machine) status() *webui.Status {
 }
 
 // queueNow copies the queue. The caller holds the lock.
-func (m *Machine) queueNow() *webui.Queue {
-	return &webui.Queue{Total: len(m.queue), Entries: slices.Clone(m.queue)}
+func (m *Machine) queueNow() *flows.Queue {
+	return &flows.Queue{Total: len(m.queue), Entries: slices.Clone(m.queue)}
 }
 
-func (m *Machine) entry(songID, by string) webui.QueueEntry {
-	return webui.QueueEntry{EntryID: songID, SongID: songID, By: by}
+func (m *Machine) entry(songID, by string) flows.QueueEntry {
+	return flows.QueueEntry{EntryID: songID, SongID: songID, By: by}
 }
 
 // Online is always true: there is nothing to lose the connection to.
@@ -157,14 +157,14 @@ func (m *Machine) Addr() string { return "" }
 func (m *Machine) LastError() error { return nil }
 
 // Status is the playback state.
-func (m *Machine) Status() *webui.Status {
+func (m *Machine) Status() *flows.Status {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.status()
 }
 
 // Queue is the list of songs waiting to play.
-func (m *Machine) Queue() *webui.Queue {
+func (m *Machine) Queue() *flows.Queue {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return m.queueNow()
@@ -230,7 +230,7 @@ func (m *Machine) SongAction(_ context.Context, action, songID string) error {
 		return fmt.Errorf("unknown song %q", songID)
 	}
 	m.mu.Lock()
-	at := slices.IndexFunc(m.queue, func(e webui.QueueEntry) bool { return e.SongID == songID })
+	at := slices.IndexFunc(m.queue, func(e flows.QueueEntry) bool { return e.SongID == songID })
 	remove := func() {
 		if at >= 0 {
 			m.queue = slices.Delete(m.queue, at, at+1)
@@ -264,7 +264,7 @@ func (m *Machine) SongAction(_ context.Context, action, songID string) error {
 // queue in the meantime is not an error.
 func (m *Machine) EntryAction(_ context.Context, action, entryID string) error {
 	m.mu.Lock()
-	at := slices.IndexFunc(m.queue, func(e webui.QueueEntry) bool { return e.EntryID == entryID })
+	at := slices.IndexFunc(m.queue, func(e flows.QueueEntry) bool { return e.EntryID == entryID })
 	to := at
 	switch action {
 	case "up":
@@ -288,19 +288,19 @@ func (m *Machine) EntryAction(_ context.Context, action, entryID string) error {
 }
 
 // Capabilities are the unit's, marked as a demo.
-func (m *Machine) Capabilities() webui.Capabilities {
-	return webui.Capabilities{EntryIDs: true, Demo: true}
+func (m *Machine) Capabilities() flows.Capabilities {
+	return flows.Capabilities{EntryIDs: true, Demo: true}
 }
 
 // OnStatus registers the callback for the playback state.
-func (m *Machine) OnStatus(fn func(*webui.Status)) {
+func (m *Machine) OnStatus(fn func(*flows.Status)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.onStatus = fn
 }
 
 // OnQueue registers the callback for the queue.
-func (m *Machine) OnQueue(fn func(*webui.Queue)) {
+func (m *Machine) OnQueue(fn func(*flows.Queue)) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.onQueue = fn

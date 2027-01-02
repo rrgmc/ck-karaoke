@@ -11,7 +11,9 @@ ports/android   ports/ios   ports/desktop   cmd/ck-karaoke-server
       \             |             |             /
        +------------+------ server -------------+
                             |
-                          webui ---- favorites (+ qrshare, xmlbackup)
+                          webui
+                            |
+                          flows ---- favorites (+ qrshare, xmlbackup)
                             |
              unit backend --+-- queue backend (queue/remote)
                   |         |         |
@@ -30,13 +32,19 @@ ports/android   ports/ios   ports/desktop   cmd/ck-karaoke-server
   `protocol/command.go` and, optionally, a typed method on `client.Client`.
 - `client` owns one RakNet session. `catalog` is a read-only view of the song
   database the device sends. `favorites` is a separate SQLite file the app owns.
-- `webui` serves htmx pages and one server-sent event stream. The pages drive
-  a `webui.Backend`: the unit's long-lived session in `webui.Device`, or a CK
-  Queue Manager through `queue/remote`.
+- `flows` holds what the apps do, step by step, without a screen. A step checks
+  the input, acts on a `flows.Backend` or the databases, and answers with a plain
+  result and the sentence to show. The backend is the unit's long-lived session
+  in `flows.Device`, or a CK Queue Manager through `queue/remote`.
+- `webui` serves htmx pages and one server-sent event stream. It holds the
+  templates, the routes, the cookies and the stream, and calls `flows` for the
+  rest.
 - `server` assembles everything from a `server.Config`.
 - `updates` looks for newer versions of an app. `webui`, `queue/manager` and the
   tray app show what it finds; see [Newer versions](#newer-versions).
-- `i18n` holds the translations that `webui` and `ports/desktop` use.
+- `i18n` holds the translations that `flows`, `webui` and `ports/desktop` use.
+- **Dependencies point one way.** `flows` never imports `webui`, `server` or
+  `net/http` handlers.
 - `queue/...` is a second, separate server: the queue manager, which owns the
   unit's queue and serves KaraokeMachine's API. It shares `protocol`, `client`
   and `catalog` and nothing else; see [QUEUE-MANAGER.md](QUEUE-MANAGER.md).
@@ -44,19 +52,20 @@ ports/android   ports/ios   ports/desktop   cmd/ck-karaoke-server
 ## Two backends, two apps
 
 The same pages drive either the karaoke unit or a CK Queue Manager. They talk
-to a `webui.Backend`, never to the unit directly:
+to a `flows.Backend`, never to the unit directly:
 
-- **The unit backend** (`webui.UnitBackend`) adapts `webui.Device`. Its
-  capabilities are the zero value of `webui.Capabilities`.
+- **The unit backend** (`flows.Unit`) adapts `flows.Device`. Of the
+  `flows.Capabilities` it sets only `EntryIDs`, because a song id names its
+  place in the unit's queue.
 - **The queue backend** (`queue/remote.Backend`) uses KaraokeMachine's API
   through `queue/kmclient`. It sets `Requests` and `EntryIDs`, and sets
   `NoMixer` and `NoCutAhead` to hide what the queue manager does not offer.
 
 **Templates read capabilities, never the build.** A tab or a button appears
-because the backend can do it. The optional interfaces `webui.Setup`,
-`webui.Singer` and `webui.Host` add the Setup, My songs and Host pages; the
+because the backend can do it. The optional interfaces `flows.Setup`,
+`flows.Singer` and `flows.Host` add the Setup, My songs and Host pages; the
 unit backend implements none of them. Backend errors arrive as the sentinel
-errors in `webui/backend.go`, so the pages translate them once.
+errors in `flows/backend.go`, so `flows/errors.go` words them once.
 
 `server.Config.Backend` picks the backend: `unit`, the default, or `queue`.
 It is fixed at build time, so each backend is its own app:
@@ -117,7 +126,7 @@ Info.plist, and `Server.swift` passes it to the bridge as `CK_BACKEND`.
 
 ## The demo
 
-`demo.Machine` is a third `webui.Backend`: a simulated unit with invented songs,
+`demo.Machine` is a third `flows.Backend`: a simulated unit with invented songs,
 for people without a unit, and for the App Store's reviewers. CK Queue Remote
 does not offer it.
 
@@ -153,9 +162,9 @@ native shells and the desktop dialogs still follow the system.
   pages in different languages, so `hub.publish` takes a function and renders it
   once for each language that has a page open.
 - **The library stays English.** Its errors are for logs and callers;
-  `webui.errorText` maps the ones a user meets to translated messages.
+  `flows.Fail` gives the ones a user meets a code and a translated sentence.
 - **Tests keep the catalogue complete.** `webui/i18n_test.go` extracts every
-  literal message from the templates and the Go code of `webui` and
+  literal message from the templates and the Go code of `webui`, `flows` and
   `ports/desktop`, and fails on a missing or unused translation.
   `i18n/i18n_test.go` checks that each translation keeps its format verbs.
 - **The native shells use their platform's own mechanism**: string resources on
@@ -190,7 +199,7 @@ for one. It opens the song list if there is one, starts the device session, and
 serves at once.
 
 `Config.LastAddrFile` remembers where the device was last found, and the
-session starts on that address. With `Config.Addr` empty, `webui.Device`
+session starts on that address. With `Config.Addr` empty, `flows.Device`
 searches before its first dial and again after every failed dial, because the
 unit's address comes from DHCP and can change. A search that finds the unit at
 a new address moves the session there and remembers it. A search that finds
