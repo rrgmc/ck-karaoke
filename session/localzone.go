@@ -14,7 +14,7 @@ const (
 )
 
 // LocalZone builds the time zone the wrapper says it is in, or nil if it said
-// nothing. Pass it to server.Config.Local or Options.Local.
+// nothing. Pass it to server.Config.Local.
 //
 // # Why this exists at all
 //

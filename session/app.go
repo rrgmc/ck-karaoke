@@ -297,12 +297,21 @@ type pausable interface {
 // Suspend closes the connection to the machine and keeps it closed until
 // Resume. It waits until the machine has been told, or ctx ends.
 func (a *App) Suspend(ctx context.Context) error {
-	l, ok := a.link().(pausable)
-	if !ok {
-		return nil
+	a.beginSuspend()
+	return a.waitSuspended(ctx)
+}
+
+func (a *App) beginSuspend() {
+	if l, ok := a.link().(pausable); ok {
+		l.Suspend()
 	}
-	l.Suspend()
-	return l.WaitSuspended(ctx)
+}
+
+func (a *App) waitSuspended(ctx context.Context) error {
+	if l, ok := a.link().(pausable); ok {
+		return l.WaitSuspended(ctx)
+	}
+	return nil
 }
 
 // Resume connects again after Suspend.

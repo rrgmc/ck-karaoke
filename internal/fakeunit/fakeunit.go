@@ -3,7 +3,9 @@
 package fakeunit
 
 import (
+	"maps"
 	"net"
+	"slices"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -31,7 +33,7 @@ type Unit struct {
 	mu       sync.Mutex
 	conns    map[*raknet.Conn]bool
 	opened   atomic.Int32
-	work     sync.WaitGroup
+	stopping atomic.Bool
 }
 
 // Start runs a unit until the test ends.
@@ -42,7 +44,7 @@ func Start(t testing.TB) *Unit {
 		t.Fatalf("starting a fake unit: %v", err)
 	}
 	u := &Unit{Addr: l.Addr().String(), listener: l, conns: map[*raknet.Conn]bool{}}
-	u.work.Go(u.accept)
+	go u.accept()
 	t.Cleanup(u.Stop)
 	return u
 }
@@ -58,15 +60,22 @@ func (u *Unit) Sessions() int {
 // Opened is how many sessions were ever opened.
 func (u *Unit) Opened() int { return int(u.opened.Load()) }
 
-// Stop ends every session and the unit.
+// Stop ends every session, telling the clients, and then the unit.
 func (u *Unit) Stop() {
+	u.stopping.Store(true)
 	u.mu.Lock()
-	for c := range u.conns {
+	conns := slices.Collect(maps.Keys(u.conns))
+	u.mu.Unlock()
+	for _, c := range conns {
 		_ = c.Close()
 	}
-	u.mu.Unlock()
+	for _, c := range conns {
+		select {
+		case <-c.Context().Done():
+		case <-time.After(client.CloseTimeout):
+		}
+	}
 	_ = u.listener.Close()
-	u.work.Wait()
 }
 
 func (u *Unit) accept() {
@@ -75,7 +84,7 @@ func (u *Unit) accept() {
 		if err != nil {
 			return
 		}
-		u.work.Go(func() { u.serve(c.(*raknet.Conn)) })
+		go u.serve(c.(*raknet.Conn))
 	}
 }
 
@@ -95,7 +104,7 @@ func (u *Unit) serve(c *raknet.Conn) {
 	b := make([]byte, 1500)
 	for first := true; ; first = false {
 		n, err := c.Read(b)
-		if err != nil {
+		if err != nil || u.stopping.Load() {
 			return
 		}
 		if echo := echoOf(b[:n]); echo == nil {
@@ -104,7 +113,7 @@ func (u *Unit) serve(c *raknet.Conn) {
 			return
 		}
 		if first {
-			u.work.Go(func() { tell(c, done) })
+			go u.tell(c, done)
 		}
 	}
 }
@@ -142,11 +151,12 @@ func state(n uint32) *protocol.StatusFrame {
 	}
 }
 
-// tell sends the state until done.
-func tell(c net.Conn, done <-chan struct{}) {
+// tell sends the state until done, or until the unit stops: a connection closes
+// only once everything sent on it was acknowledged.
+func (u *Unit) tell(c net.Conn, done <-chan struct{}) {
 	t := time.NewTicker(50 * time.Millisecond)
 	defer t.Stop()
-	for n := uint32(1); ; n++ {
+	for n := uint32(1); !u.stopping.Load(); n++ {
 		if data, err := state(n).Encode(); err == nil {
 			_, _ = c.Write(data)
 		}
