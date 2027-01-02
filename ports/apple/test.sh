@@ -3,7 +3,7 @@
 #
 #   ports/apple/test.sh                       # the unit tests, on an iPhone simulator
 #   ports/apple/test.sh 'iPad (A16)'          # ...on the simulator named
-#   ports/apple/test.sh --all [simulator]     # and the test that opens the gallery
+#   ports/apple/test.sh --all [simulator]     # and the tests that use the app and open the gallery
 #   ports/apple/test.sh --pictures <folder> [simulator]   # that test alone, and its pictures
 #   ports/apple/test.sh --mac                 # the unit tests on this Mac, without those of the long list
 #
@@ -16,9 +16,10 @@ tests=(-only-testing:UnitTests)
 name=''
 pictures=''
 mac=0
+unit=''
 while [ $# -gt 0 ]; do
     case "$1" in
-        --all) tests=() ;;
+        --all) tests=(); unit=127.0.0.1:19511 ;;
         --mac) mac=1 ;;
         --pictures)
             [ $# -gt 1 ] || { echo "--pictures needs a folder" >&2; exit 2; }
@@ -54,6 +55,14 @@ else
     scheme=CKKaraoke
     destination="id=$id"
     [ "$was_off" = 0 ] || trap 'xcrun simctl shutdown "$id" 2> /dev/null || true' EXIT
+fi
+# The tests of the connection talk to a small karaoke unit on this computer, which a simulator reaches as its own.
+if [ -n "$unit" ]; then
+    go build -o build/fakeunit ../../internal/cmd/fakeunit
+    build/fakeunit -port "${unit#*:}" 2> build/fakeunit.log &
+    unit_process=$!
+    trap 'kill "$unit_process"; [ "$was_off" = 0 ] || xcrun simctl shutdown "$id" 2> /dev/null || true' EXIT
+    export TEST_RUNNER_CK_FAKE_UNIT="$unit"
 fi
 
 result="build/tests.xcresult"
