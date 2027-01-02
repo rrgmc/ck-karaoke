@@ -244,10 +244,10 @@ command that changes stored state on the unit still needs the owner's yes.
 
 ### 2. The bridge
 
-- [ ] `ports/native` and the generator, for types, icons and colors, with its check in CI.
-- [ ] Go tests: open without a unit, browse, queue a song in the demo, lose the connection, close cleanly.
-- [ ] One Swift test and one Kotlin test that load the library, call it and receive an update.
-- [ ] Builds for the iOS device and simulator, macOS on both processors, and Android with 16 KB pages.
+- [x] `ports/native` and the generator, for types, icons and colors, with its check in CI.
+- [x] Go tests: open without a unit, browse, queue a song in the demo, lose the connection, close cleanly.
+- [x] One Swift test and one Kotlin test that load the library, call it and receive an update.
+- [x] Builds for the iOS device and simulator, macOS on both processors, and Android with 16 KB pages.
 - [ ] **On the iPad:** a bare app that opens the session, finds the unit and lists songs. This proves
       iPadOS 17 before any screen is built.
 
@@ -292,7 +292,7 @@ command that changes stored state on the unit still needs the owner's yes.
 ### 8. Android: CK Karaoke
 
 - [x] The Gradle project with its wrapper, a `task`, and the shared pieces with a gallery.
-- [ ] The NDK build of the Go core, and JNA in the app.
+- [x] The NDK build of the Go core, and JNA in the app.
 - [ ] Plus and minus buttons for the volumes, in place of the sliders of the shared pieces.
 - [ ] Everything in milestones 3 to 6, with the back gesture, edge-to-edge drawing and TalkBack.
 - [ ] The service with its notification. After the ten minutes, after *Stop* and after swiping the app away,
