@@ -290,7 +290,8 @@ command that changes stored state on the unit still needs the owner's yes.
 
 ### 8. Android: CK Karaoke
 
-- [ ] The Gradle project with its wrapper, the NDK build, a `task`, and the shared pieces.
+- [x] The Gradle project with its wrapper, a `task`, and the shared pieces with a gallery.
+- [ ] The NDK build of the Go core, and JNA in the app.
 - [ ] Everything in milestones 3 to 6, with the back gesture, edge-to-edge drawing and TalkBack.
 - [ ] The service with its notification. After the ten minutes, after *Stop* and after swiping the app away,
       check on the unit that its place is free.

@@ -15,6 +15,9 @@ components:
     language: android
     path: ports/android
     native: go
+  - name: android-native
+    language: android
+    path: ports/android-native
   - name: ios
     language: ios
     path: ports/ios
