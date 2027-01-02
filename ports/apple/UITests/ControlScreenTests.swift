@@ -59,7 +59,11 @@ final class ControlScreenTests: XCTestCase {
 
     private func open(_ screen: String, title: String) {
         let entry = app.descendants(matching: .any)["sidebar-\(screen)"].firstMatch
-        if entry.exists { entry.tap() } else { app.tabBars.buttons[title].firstMatch.tap() }
+        if entry.exists { return entry.tap() }
+        // An iPad with large text has its tabs on top, which are no tab bar to a test.
+        let bar = app.tabBars.firstMatch
+        let tabs = bar.exists ? bar.buttons : app.buttons
+        tabs.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch.tap()
     }
 
     private func see(_ text: String, _ timeout: TimeInterval = 10, line: UInt = #line) {
