@@ -72,6 +72,7 @@ data class RowAnswer(val text: String, val level: Level = Level.Good) {
 
 @Composable
 internal fun RowBadge(answer: RowAnswer, modifier: Modifier = Modifier) {
+    val isRefusal = answer.level == RowAnswer.Level.Alert
     val (ground, ink) = when (answer.level) {
         RowAnswer.Level.Plain -> palette.surface to palette.textDim
         RowAnswer.Level.Good -> palette.goodSoft to palette.good
@@ -86,13 +87,16 @@ internal fun RowBadge(answer: RowAnswer, modifier: Modifier = Modifier) {
     ) {
         Text(
             answer.text,
-            Modifier.widthIn(max = 116.dp.withText()).padding(horizontal = 12.dp, vertical = BadgePadding),
+            Modifier
+                .widthIn(max = 116.dp.withText())
+                // Two small lines are then as high as a button, and the row does not move.
+                .padding(horizontal = 12.dp, vertical = if (isRefusal) 1.dp else BadgePadding),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             textAlign = TextAlign.Center,
             // A refusal is a sentence. In two small lines, it leaves room for the artist.
             style = with(MaterialTheme.typography) {
-                if (answer.level == RowAnswer.Level.Alert) labelMedium else labelLarge
+                if (isRefusal) labelMedium else labelLarge
             },
         )
     }

@@ -55,7 +55,7 @@ fun TransportTiles(
         TransportItem(words("Repeat"), R.drawable.ic_repeat, PlayerAction.Repeat),
     )
     val gap = 6.dp
-    val inARow = if (largeText) 3 else items.size
+    val inARow = if (largeText) (items.size + 1) / 2 else items.size
     val style = nameStyle(items.map { it.title }, room = (maxWidth - gap * (inARow - 1)) / inARow - 6.dp)
     val scope = rememberCoroutineScope()
     // The press that the unit has not answered for a while.
