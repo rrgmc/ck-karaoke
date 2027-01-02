@@ -169,6 +169,7 @@ private fun StepPill(
             ) {
                 Text(
                     value,
+                    color = palette.text,
                     fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.bodyLarge.copy(fontFeatureSettings = "tnum"),
                 )
