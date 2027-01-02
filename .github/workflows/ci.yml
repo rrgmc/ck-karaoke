@@ -67,9 +67,13 @@ jobs:
         ios: ports/ios
         desktop: ports/desktop
         queue-desktop: ports/queue-desktop
-      # The tray app's macOS icon is made from the desktop app's.
+        apple: ports/apple
+        android-native: ports/android-native
+      # The tray app's macOS icon is made from the desktop app's. The Go job
+      # compares what internal/cmd/gennative wrote for the native apps.
       groups: |
         tray-icon: ports/desktop/build/appicon.png
+        native-assets: ports/apple/*.xcassets/* ports/android-native/app/src/*/res/* ports/android-native/app/src/*/theme/Palette*.kt
       # Library code that only some platforms compile. A pull request that
       # changes it also runs them.
       platforms: |
@@ -81,7 +85,9 @@ jobs:
   go:
     name: Go (${{ matrix.os }})
     needs: changes
-    if: needs.changes.outputs.main == 'true'
+    if: >-
+      needs.changes.outputs.main == 'true'
+      || contains(fromJSON(needs.changes.outputs.groups), 'native-assets')
     strategy:
       fail-fast: false
       matrix:
@@ -113,6 +119,9 @@ jobs:
       - name: Test
         if: runner.os != 'Linux'
         run: go test ./...
+      - name: Check the native apps' generated files
+        if: runner.os == 'Linux'
+        run: go run ./internal/cmd/gennative -check
       - name: Cross-compile the Android server
         if: runner.os == 'Linux'
         env:

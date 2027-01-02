@@ -29,7 +29,11 @@ ports/ios/             iOS app (Swift) and its Go bridge
 ports/desktop/         Windows, macOS and Linux app (Wails v2, separate Go module)
 ports/queue-desktop/   the queue manager in the system tray (separate Go module)
 assets/icon/           icon source
+internal/appicon/      the app icon: geometry, backgrounds and drawing
 internal/cmd/genicon/  renders the icon rasters
+internal/cmd/gennative/ writes the native apps' icons and colors
+ports/apple/           native iOS and macOS apps: generated assets
+ports/android-native/  native Android app: generated resources
 site/                  the project page on GitHub Pages
 docs/                  protocol specification, architecture notes, this file
 ```
@@ -102,7 +106,39 @@ To regenerate the icon rasters after changing the design:
 
 ```bash
 go run ./internal/cmd/genicon
+go run ./internal/cmd/gennative
 ```
+
+### Icons and colors of the native apps
+
+`internal/cmd/gennative` writes the icons, the colors and the app icons of the
+native apps. The output is committed, because neither Xcode nor Gradle runs the
+command. Never edit a generated file. Change its source and run
+`task native:generate`:
+
+| To change | Edit |
+|---|---|
+| an icon | `webui/templates/_icon.html`, or `_rows.html` for the folder |
+| a color | `internal/cmd/gennative/colors.go`, and `webui/static/app.css` for a light value that comes from there |
+| an app icon | `internal/appicon`, with the files that its comment names |
+
+`task native:check` fails when a committed file is out of date. CI runs the same
+check. A test fails when two colors that stand on each other have too little
+contrast: 4.5 to 1 for words, and 3 to 1 for marks and controls.
+
+The two apps use the same names for icons and colors. What differs is the accent
+(`action` and its variants) and the app icon, and each build takes its own:
+
+| | Both apps | CK Karaoke | CK Queue Remote |
+|---|---|---|---|
+| Xcode target | `ports/apple/Shared/Assets.xcassets` | `ports/apple/CKKaraoke/App.xcassets` | `ports/apple/CKQueueRemote/App.xcassets` |
+| Gradle source set in `ports/android-native/app/src` | `main` | `unit` | `queue` |
+
+- **An Xcode target lists the shared catalog and one of the other two**, never
+  both. The app icon is called `AppIcon` in each, for iOS and for macOS. A trial
+  app lists the catalog of the app that it stands for.
+- **A Gradle flavor needs no setting.** `Palette` is in `main`, and each flavor
+  has its own `LightPalette` and `DarkPalette`. The icons are `R.drawable.ic_*`.
 
 ## Continuous integration and releases
 

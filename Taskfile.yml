@@ -62,6 +62,7 @@ tasks:
       - task: fmt:check
       - task: vet
       - task: test
+      - task: native:check
 
   site:
     desc: Assemble the project page in dist/site
@@ -93,6 +94,18 @@ tasks:
     desc: Render the icon rasters from the source geometry
     cmds:
       - go run ./internal/cmd/genicon
+
+  # Native apps
+
+  native:generate:
+    desc: Write the native apps' icons, colors and app icons from their sources
+    cmds:
+      - go run ./internal/cmd/gennative
+
+  native:check:
+    desc: Fail if the native apps' generated files are out of date
+    cmds:
+      - go run ./internal/cmd/gennative -check
 
   # Android
 
