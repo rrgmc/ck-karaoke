@@ -143,16 +143,8 @@ func open(opts Options, lang i18n.Lang) (*Session, error) {
 	if err := os.MkdirAll(opts.Dir, 0o755); err != nil {
 		return nil, fmt.Errorf("making the data folder: %w", err)
 	}
-	if opts.TimeZone != "" {
-		zone := LocalZone(func(name string) string {
-			if name == EnvZoneName {
-				return opts.TimeZone
-			}
-			return strconv.Itoa(opts.TimeZoneOffset)
-		})
-		if zone != nil {
-			time.Local = zone
-		}
+	if zone := opts.zone(); zone != nil {
+		time.Local = zone
 	}
 
 	prefs := readPreferences(opts.Dir, logger)
@@ -193,6 +185,25 @@ func open(opts Options, lang i18n.Lang) (*Session, error) {
 	s.out.put(everything...)
 	s.real.start()
 	return s, nil
+}
+
+// zone is the time zone to change to, or nil to leave the one there is. The same
+// one is not set again, because other goroutines read it.
+func (o Options) zone() *time.Location {
+	if o.TimeZone == "" {
+		return nil
+	}
+	zone := LocalZone(func(name string) string {
+		if name == EnvZoneName {
+			return o.TimeZone
+		}
+		return strconv.Itoa(o.TimeZoneOffset)
+	})
+	name, offset := time.Now().Zone()
+	if zone != nil && name == o.TimeZone && offset == o.TimeZoneOffset {
+		return nil
+	}
+	return zone
 }
 
 // LastAddrName is the file, in the data folder, that remembers where the

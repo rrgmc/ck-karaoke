@@ -136,14 +136,6 @@ func TestOpenRefusesWhatCannotWork(t *testing.T) {
 	assert.Error(t, err)
 }
 
-// Go finds no time zone on a phone, so the app hands it over.
-func TestTheTimeZoneOfThePhone(t *testing.T) {
-	before := time.Local
-	t.Cleanup(func() { time.Local = before })
-	open(t, session.Options{TimeZone: "America/Sao_Paulo", TimeZoneOffset: -3 * 3600})
-	assert.Equal(t, "America/Sao_Paulo", time.Local.String())
-}
-
 func TestBrowseAndThePlaceInTheList(t *testing.T) {
 	dir := withSongs(t)
 	s := open(t, session.Options{Dir: dir})

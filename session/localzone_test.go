@@ -80,3 +80,14 @@ func TestLocalZoneWithoutAName(t *testing.T) {
 	_, offset := time.Date(2026, 8, 16, 12, 0, 0, 0, zone).Zone()
 	assert.Equal(t, -10800, offset)
 }
+
+// The zone of the program itself is not touched here: RakNet's goroutines of
+// other tests read it.
+func TestTheZoneInTheOptions(t *testing.T) {
+	assert.Nil(t, Options{TimeZoneOffset: 3600}.zone(), "no name changes nothing")
+	zone := Options{TimeZone: "America/Sao_Paulo", TimeZoneOffset: -3 * 3600}.zone()
+	require.NotNil(t, zone)
+	name, offset := time.Now().In(zone).Zone()
+	assert.Equal(t, "America/Sao_Paulo", name)
+	assert.Equal(t, -3*3600, offset)
+}
