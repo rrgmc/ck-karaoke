@@ -3,6 +3,7 @@
 package fakeunit
 
 import (
+	"errors"
 	"maps"
 	"net"
 	"slices"
@@ -49,7 +50,9 @@ func Start(t testing.TB) *Unit {
 
 // Listen runs a unit at addr until Stop.
 func Listen(addr string) (*Unit, error) {
-	l, err := raknet.ListenConfig{ProtocolVersion: client.ProtocolVersion}.Listen(addr)
+	l, err := raknet.ListenConfig{
+		ProtocolVersion: client.ProtocolVersion, UpstreamPacketListener: quietListener{},
+	}.Listen(addr)
 	if err != nil {
 		return nil, err
 	}
@@ -85,6 +88,30 @@ func (u *Unit) Stop() {
 		}
 	}
 	_ = u.listener.Close()
+}
+
+// quietListener opens sockets whose closing the listener is never told of. It
+// would close its channel of new sessions then, while a session that is just
+// opening may still be sent there. So two goroutines stay until the program
+// ends.
+type quietListener struct{}
+
+func (quietListener) ListenPacket(network, address string) (net.PacketConn, error) {
+	c, err := net.ListenPacket(network, address)
+	if err != nil {
+		return nil, err
+	}
+	return quietConn{c}, nil
+}
+
+type quietConn struct{ net.PacketConn }
+
+func (c quietConn) ReadFrom(b []byte) (int, net.Addr, error) {
+	n, addr, err := c.PacketConn.ReadFrom(b)
+	if errors.Is(err, net.ErrClosed) {
+		select {}
+	}
+	return n, addr, err
 }
 
 func (u *Unit) accept() {
