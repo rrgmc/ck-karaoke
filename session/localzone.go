@@ -1,4 +1,4 @@
-package server
+package session
 
 import (
 	"strconv"
@@ -14,7 +14,7 @@ const (
 )
 
 // LocalZone builds the time zone the wrapper says it is in, or nil if it said
-// nothing. Pass it to Config.Local.
+// nothing. Pass it to server.Config.Local or Options.Local.
 //
 // # Why this exists at all
 //
