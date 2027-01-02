@@ -145,6 +145,13 @@ abstract class SessionSteps internal constructor() {
     }
 
     /**
+     * `youTubeLink` is the address of a YouTube search for a song, for the system to open. The machine has
+     * no part in it.
+     */
+    fun youTubeLink(artist: String, title: String): String =
+        callNow("youTubeLink", JSONObject().put("artist", artist).put("title", title)) as String
+
+    /**
      * `songAction` runs one of a song's buttons. A machine that did not confirm the command is no error:
      * the answer says so.
      */

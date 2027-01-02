@@ -139,6 +139,16 @@ extension Session {
         try await run("keepPlace", Values(request: request, row: row))
     }
 
+    /// `youTubeLink` is the address of a YouTube search for a song, for the system to open. The machine has
+    /// no part in it.
+    public func youTubeLink(artist: String, title: String) -> String {
+        struct Values: Encodable, Sendable {
+            let artist: String
+            let title: String
+        }
+        return callNow("youTubeLink", Values(artist: artist, title: title)) ?? ""
+    }
+
     /// `songAction` runs one of a song's buttons. A machine that did not confirm the command is no error: the
     /// answer says so.
     public func songAction(action: SongAction, songID: String) async throws(SessionError) -> SongDone {

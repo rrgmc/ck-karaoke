@@ -248,6 +248,10 @@ func (s *Session) KeepPlace(ctx context.Context, request flows.BrowseRequest, ro
 	})
 }
 
+// YouTubeLink is the address of a YouTube search for a song, for the system to
+// open. The machine has no part in it.
+func (s *Session) YouTubeLink(artist, title string) string { return flows.YouTubeURL(artist, title) }
+
 // SongAction is one of a song's buttons.
 type SongAction string
 
@@ -297,6 +301,9 @@ const (
 func (s *Session) EntryAction(ctx context.Context, action EntryAction, entryID string) (flows.QueueList, error) {
 	return step(ctx, s, func(c *call) (flows.QueueList, error) {
 		err := c.Flows.EntryAction(c.ctx, string(action), entryID)
+		// A unit adds a moved song back at the end of the action, and the queue
+		// that it sent last may be from before that.
+		c.side.refreshQueue()
 		c.side.mark(KindQueue)
 		c.side.ask()
 		if err != nil {
