@@ -1,15 +1,11 @@
-// Command genicon renders the CK Karaoke icon to every raster the ports need.
+// Command genicon writes the CK Karaoke icon in every file the ports need: the
+// rasters, the SVG source and the Android drawables.
 //
 //	go run ./internal/cmd/genicon
 //
-// Run it from the repository root. The geometry here is the same as
-// assets/icon/icon.svg and the Android vector drawables in
-// ports/android/app/src/main/res/drawable; change all three together.
-//
-// All shapes live on Android's 108-unit adaptive-icon canvas, where only the
-// central 72 units are guaranteed to survive the launcher's mask. Other
-// platforms crop far less, so their rasters scale the artwork up about its
-// centre.
+// Run it from the repository root. The artwork is in internal/appicon. Then run
+// go generate in ports/queue-desktop, which puts the icon into the Windows
+// resources of the tray app.
 package main
 
 import (
@@ -19,186 +15,142 @@ import (
 	"fmt"
 	"hash/crc32"
 	"image"
-	"image/color"
 	"image/png"
 	"io"
-	"math"
 	"os"
 	"path/filepath"
+
+	"github.com/rrgmc/ck-karaoke/internal/appicon"
 )
 
-const canvas = 108
-
-// A background gradient's endpoints, top-left to bottom-right.
-type gradient struct{ from, to color.NRGBA }
-
-var (
-	// CK Karaoke: indigo to teal.
-	unitGradient = gradient{color.NRGBA{0x37, 0x30, 0xA3, 0xFF}, color.NRGBA{0x0D, 0x94, 0x88, 0xFF}}
-	// CK Queue Remote: amber to rose, as in
-	// ports/android/app/src/queue/res/drawable/ic_launcher_background.xml.
-	queueGradient = gradient{color.NRGBA{0xB4, 0x53, 0x09, 0xFF}, color.NRGBA{0xBE, 0x12, 0x3C, 0xFF}}
-)
-
-// stroke is the width of every line in the artwork.
-const stroke = 4
-
-// The microphone.
-const (
-	micX       = 54.0
-	headTop    = 40.0 // centre of the head's upper cap
-	headBottom = 48.0 // centre of the head's lower cap
-	headRadius = 10.0
-	cradleY    = 48.0
-	cradleR    = 16.0
-	stemTop    = 64.0
-	stemBottom = 76.0
-	baseHalf   = 10.0
-)
-
-// The sound waves: arcs about (micX, waveY) on both sides.
-const (
-	waveY     = 44.0
-	waveSpan  = 40 * math.Pi / 180 // half-angle of each arc
-	waveInner = 26.0
-	waveOuter = 33.0
-)
-
+// A target is one raster file.
 type target struct {
 	path          string
 	width, height int
-	scale         float64 // artwork scale about the centre
+	scale         float64 // artwork scale about the center
 	rgba          bool    // write 32-bit RGBA instead of 24-bit RGB
-	ico           bool    // wrap the PNG in an ICO file
 }
 
 var targets = []target{
-	{"ports/ios/CKKaraoke/Assets.xcassets/AppIcon.appiconset/icon-1024.png", 1024, 1024, 1.2, false, false},
-	{"ports/desktop/build/appicon.png", 1024, 1024, 1.2, false, false},
-	{"webui/static/icon-180.png", 180, 180, 1.2, false, false},
-	{"webui/static/icon-192.png", 192, 192, 1.2, false, false},
-	{"webui/static/icon-512.png", 512, 512, 1.2, false, false},
+	{"ports/ios/CKKaraoke/Assets.xcassets/AppIcon.appiconset/icon-1024.png", 1024, 1024, 1.2, false},
+	{"ports/desktop/build/appicon.png", 1024, 1024, 1.2, false},
+	{"webui/static/icon-180.png", 180, 180, 1.2, false},
+	{"webui/static/icon-192.png", 192, 192, 1.2, false},
+	{"webui/static/icon-512.png", 512, 512, 1.2, false},
 	// The repository's icon, where tools that list repositories look.
-	{"docs/icon.png", 512, 512, 1.2, false, false},
+	{"docs/icon.png", 512, 512, 1.2, false},
 	// Google Play asks for 32-bit PNGs: the app icon and the feature graphic.
-	{"ports/android/play/icon-512.png", 512, 512, 1.2, true, false},
-	{"ports/android/play/feature-graphic.png", 1024, 500, 1.1, true, false},
-	// The queue manager's tray icon: Windows wants an ICO, the others a PNG.
-	{"ports/queue-desktop/icon.png", 64, 64, 1.2, false, false},
-	{"ports/queue-desktop/icon.ico", 64, 64, 1.2, false, true},
-	// The configuration window's icon: Linux takes a PNG, and Windows takes
-	// it from the executable's resources, which ports/queue-desktop/internal/winres
-	// makes from the ICO.
-	{"ports/queue-desktop/appicon.png", 256, 256, 1.2, false, false},
-	{"ports/queue-desktop/appicon.ico", 256, 256, 1.2, false, true},
+	{"ports/android/play/icon-512.png", 512, 512, 1.2, true},
+	{"ports/android/play/feature-graphic.png", 1024, 500, 1.1, true},
+	// The queue manager's tray icon on macOS and Linux.
+	{"ports/queue-desktop/icon.png", 64, 64, 1.2, false},
+	// The configuration window's icon on Linux.
+	{"ports/queue-desktop/appicon.png", 256, 256, 1.2, false},
 }
 
-// queueTargets are CK Queue Remote's icons, on its own background.
+// icos are Windows' icon files.
+var icos = []string{
+	"ports/desktop/build/windows/icon.ico",
+	// The queue manager's tray icon.
+	"ports/queue-desktop/icon.ico",
+	// The queue manager's executable and window, through its resources, which
+	// ports/queue-desktop/internal/winres makes from this file.
+	"ports/queue-desktop/appicon.ico",
+}
+
+// queueTargets and queueICOs are CK Queue Remote's icons, in its own colors.
 // ports/desktop/package.sh --queue puts the desktop ones in place of CK
 // Karaoke's; the iOS target names its own icon set in ports/ios/project.yml.
-var queueTargets = []target{
-	{"ports/ios/CKKaraoke/Assets.xcassets/AppIconQueue.appiconset/icon-1024.png", 1024, 1024, 1.2, false, false},
-	{"ports/desktop/build/queue/appicon.png", 1024, 1024, 1.2, false, false},
-	{"ports/desktop/build/queue/icon.ico", 256, 256, 1.2, false, true},
-}
+var (
+	queueTargets = []target{
+		{"ports/ios/CKKaraoke/Assets.xcassets/AppIconQueue.appiconset/icon-1024.png", 1024, 1024, 1.2, false},
+		{"ports/desktop/build/queue/appicon.png", 1024, 1024, 1.2, false},
+	}
+	queueICOs = []string{"ports/desktop/build/queue/icon.ico"}
+)
+
+// icoSizes are the pictures in each ICO file, for the places and the display
+// scales of Windows.
+var icoSizes = []int{256, 128, 64, 48, 40, 32, 24, 20, 16}
 
 func main() {
-	for _, set := range []struct {
-		targets []target
-		bg      gradient
-	}{{targets, unitGradient}, {queueTargets, queueGradient}} {
-		for _, t := range set.targets {
-			if err := write(t, set.bg); err != nil {
-				fmt.Fprintln(os.Stderr, "error:", err)
-				os.Exit(1)
-			}
-			fmt.Printf("wrote %s (%dx%d)\n", t.path, t.width, t.height)
-		}
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
 	}
 }
 
-func write(t target, bg gradient) error {
-	if err := os.MkdirAll(filepath.Dir(t.path), 0o755); err != nil {
-		return err
-	}
-	f, err := os.Create(t.path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	// Fully opaque: an iOS app icon may not have transparency.
-	img := render(t.width, t.height, t.scale, bg)
-	switch {
-	case t.rgba:
-		return encodeRGBA(f, img)
-	case t.ico:
-		return encodeICO(f, img)
-	}
-	return png.Encode(f, img)
-}
-
-// encodeICO writes an ICO file holding one PNG image, which Windows reads
-// since Vista.
-func encodeICO(w io.Writer, img image.Image) error {
-	var body bytes.Buffer
-	if err := png.Encode(&body, img); err != nil {
-		return err
-	}
-	size := img.Bounds().Dx()
-	if size >= 256 {
-		size = 0 // 0 means 256 in an ICO directory entry
-	}
-	header := []any{
-		uint16(0), uint16(1), uint16(1), // reserved, type icon, one image
-		uint8(size), uint8(size), uint8(0), uint8(0), // width, height, palette, reserved
-		uint16(1), uint16(32), uint32(body.Len()), uint32(6 + 16), // planes, bits, bytes, offset
-	}
-	for _, v := range header {
-		if err := binary.Write(w, binary.LittleEndian, v); err != nil {
+func run() error {
+	for path, text := range appicon.Files() {
+		if err := write(path, []byte(text)); err != nil {
 			return err
 		}
 	}
-	_, err := w.Write(body.Bytes())
-	return err
-}
-
-// samples per axis, for anti-aliasing.
-const samples = 4
-
-// render draws the gradient over the whole image and the artwork at its centre,
-// sized by the image's height.
-func render(width, height int, scale float64, bg gradient) *image.NRGBA {
-	img := image.NewNRGBA(image.Rect(0, 0, width, height))
-	unit := float64(canvas) / float64(height)
-	aspect := float64(width) / float64(height)
-	const c = canvas / 2.0
-	cx := c * aspect
-
-	for py := range height {
-		for px := range width {
-			var covered, t float64
-			for sy := range samples {
-				for sx := range samples {
-					x := (float64(px) + (float64(sx)+0.5)/samples) * unit
-					y := (float64(py) + (float64(sy)+0.5)/samples) * unit
-					t += (x/aspect + y) / (2 * canvas)
-					// Map the sample back into artwork space.
-					if foreground(c+(x-cx)/scale, c+(y-c)/scale) {
-						covered++
-					}
-				}
+	for _, app := range []struct {
+		targets []target
+		icos    []string
+		palette appicon.Palette
+	}{{targets, icos, appicon.Unit}, {queueTargets, queueICOs, appicon.Queue}} {
+		for _, t := range app.targets {
+			var b bytes.Buffer
+			img := appicon.Draw(t.width, t.height, t.scale, app.palette)
+			encode := func(w io.Writer, img *image.NRGBA) error { return png.Encode(w, img) }
+			if t.rgba {
+				encode = encodeRGBA
 			}
-			const n = samples * samples
-			a, t := covered/n, t/n
-			img.SetNRGBA(px, py, color.NRGBA{
-				R: blend(lerp(bg.from.R, bg.to.R, t), a),
-				G: blend(lerp(bg.from.G, bg.to.G, t), a),
-				B: blend(lerp(bg.from.B, bg.to.B, t), a),
-				A: 0xFF,
-			})
+			if err := encode(&b, img); err != nil {
+				return err
+			}
+			if err := write(t.path, b.Bytes()); err != nil {
+				return err
+			}
+		}
+		ico, err := encodeICO(app.palette)
+		if err != nil {
+			return err
+		}
+		for _, path := range app.icos {
+			if err := write(path, ico); err != nil {
+				return err
+			}
 		}
 	}
-	return img
+	return nil
+}
+
+func write(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		return err
+	}
+	fmt.Println("wrote", path)
+	return nil
+}
+
+// encodeICO makes an ICO file of PNG pictures, which Windows reads since Vista.
+func encodeICO(p appicon.Palette) ([]byte, error) {
+	var directory, pictures bytes.Buffer
+	// Reserved, type icon, number of pictures.
+	fields := []any{uint16(0), uint16(1), uint16(len(icoSizes))}
+	for _, size := range icoSizes {
+		start := pictures.Len()
+		if err := png.Encode(&pictures, appicon.Draw(size, size, 1.2, p)); err != nil {
+			return nil, err
+		}
+		side := uint8(size % 256) // 0 means 256
+		fields = append(fields,
+			side, side, uint8(0), uint8(0), // width, height, palette, reserved
+			uint16(1), uint16(32), // planes, bits
+			uint32(pictures.Len()-start), uint32(6+16*len(icoSizes)+start)) // bytes, offset
+	}
+	for _, v := range fields {
+		if err := binary.Write(&directory, binary.LittleEndian, v); err != nil {
+			return nil, err
+		}
+	}
+	return append(directory.Bytes(), pictures.Bytes()...), nil
 }
 
 // encodeRGBA writes img as an 8-bit RGBA PNG. image/png writes a fully opaque
@@ -220,7 +172,7 @@ func encodeRGBA(w io.Writer, img *image.NRGBA) error {
 		return err
 	}
 
-	// Width, height, bit depth 8 and colour type 6 (RGBA); compression,
+	// Width, height, bit depth 8 and color type 6 (RGBA); compression,
 	// filter and interlace methods stay 0.
 	ihdr := make([]byte, 13)
 	binary.BigEndian.PutUint32(ihdr[0:], uint32(b.Dx()))
@@ -257,68 +209,4 @@ func writeChunk(w io.Writer, name string, data []byte) error {
 		}
 	}
 	return nil
-}
-
-func lerp(a, b uint8, t float64) float64 {
-	return float64(a) + (float64(b)-float64(a))*t
-}
-
-// blend mixes a background channel towards white by coverage.
-func blend(under, a float64) uint8 {
-	v := under*(1-a) + 255*a
-	return uint8(math.Round(math.Max(0, math.Min(255, v))))
-}
-
-// foreground reports whether a point in artwork space is white.
-func foreground(x, y float64) bool {
-	const half = stroke / 2.0
-	switch {
-	// Head: a capsule.
-	case segment(x, y, micX, headTop, micX, headBottom) <= headRadius:
-		return true
-	// Cradle: the lower half of a circle.
-	case y >= cradleY && math.Abs(math.Hypot(x-micX, y-cradleY)-cradleR) <= half:
-		return true
-	// Ends of the cradle, rounded.
-	case math.Hypot(x-(micX-cradleR), y-cradleY) <= half,
-		math.Hypot(x-(micX+cradleR), y-cradleY) <= half:
-		return true
-	// Stem and base.
-	case segment(x, y, micX, stemTop, micX, stemBottom) <= half:
-		return true
-	case segment(x, y, micX-baseHalf, stemBottom, micX+baseHalf, stemBottom) <= half:
-		return true
-	}
-	for _, r := range []float64{waveInner, waveOuter} {
-		if arc(x, y, r, half) {
-			return true
-		}
-	}
-	return false
-}
-
-// arc reports whether a point lies on either wave arc of radius r, caps
-// included.
-func arc(x, y, r, half float64) bool {
-	dx, dy := x-micX, y-waveY
-	angle := math.Atan2(dy, math.Abs(dx)) // mirrored: both sides at once
-	if math.Abs(angle) <= waveSpan && math.Abs(math.Hypot(dx, dy)-r) <= half {
-		return true
-	}
-	for _, s := range []float64{-1, 1} {
-		ex := r * math.Cos(waveSpan)
-		ey := s * r * math.Sin(waveSpan)
-		if math.Hypot(math.Abs(dx)-ex, dy-ey) <= half {
-			return true
-		}
-	}
-	return false
-}
-
-// segment is the distance from (x, y) to the segment (ax, ay)-(bx, by).
-func segment(x, y, ax, ay, bx, by float64) float64 {
-	vx, vy := bx-ax, by-ay
-	t := ((x-ax)*vx + (y-ay)*vy) / (vx*vx + vy*vy)
-	t = math.Max(0, math.Min(1, t))
-	return math.Hypot(x-(ax+t*vx), y-(ay+t*vy))
 }

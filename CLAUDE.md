@@ -21,7 +21,7 @@ go build ./... && go vet ./... && go test ./...
 gofmt -l .
 go run ./cmd/ck-karaoke-server -v            # debug server on :8080
 go run ./cmd/ck-queue-manager -v             # queue manager: API on :8177, page on 127.0.0.1:8176
-go run ./internal/cmd/genicon                # re-render icon rasters
+go run ./internal/cmd/genicon                # write every icon file
 ```
 
 ```bash
