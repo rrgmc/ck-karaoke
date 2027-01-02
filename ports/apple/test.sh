@@ -6,7 +6,8 @@
 #   ports/apple/test.sh --all [simulator]     # and the test that opens the gallery
 #   ports/apple/test.sh --pictures <folder> [simulator]   # that test alone, and its pictures
 #
-# A simulator that was off is turned off again. scrolling.sh measures the long list on a device.
+# A simulator that was off is turned off again. The whole output is in ports/apple/build/test.log. A test that
+# takes longer than two minutes fails, and its result says what the app was doing. scrolling.sh measures the long list on a device.
 set -euo pipefail
 
 tests=(-only-testing:UnitTests)
@@ -44,9 +45,18 @@ fi
 
 result="build/tests.xcresult"
 rm -rf "$result"
+mkdir -p build
 echo "testing on $name"
-xcodebuild test -quiet -project CKNative.xcodeproj -scheme CKKaraoke -destination "id=$id" \
-    -derivedDataPath build/dd -resultBundlePath "$result" ${tests[@]+"${tests[@]}"}
+# The gallery's one test opens every page twice.
+limit=120
+[ "${tests[*]-}" = -only-testing:UnitTests ] || limit=900
+# One simulator and no clones of it. Each would take as much memory again.
+xcodebuild test -project CKNative.xcodeproj -scheme CKKaraoke -destination "id=$id" \
+    -derivedDataPath build/dd -resultBundlePath "$result" -parallel-testing-enabled NO \
+    -test-timeouts-enabled YES -maximum-test-execution-time-allowance "$limit" \
+    -default-test-execution-time-allowance "$limit" ${tests[@]+"${tests[@]}"} 2>&1 \
+    | tee build/test.log \
+    | { grep --line-buffered -E "^Test (Case|Suite).*(started|passed|failed)|error:|Restarting after|\*\* TEST" || true; }
 xcrun xcresulttool get test-results summary --path "$result" \
     | grep -E '"(passedTests|failedTests|skippedTests)"' | sed -n '1,3p' | tr -d ' ,' | tr '\n' ' '
 echo

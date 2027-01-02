@@ -355,19 +355,23 @@ jobs:
       (needs.changes.outputs.main == 'true' && needs.changes.outputs.full == 'true')
       || contains(fromJSON(needs.changes.outputs.components), 'apple')
     runs-on: xcode-27
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - run: brew install xcodegen
       - name: Build the apps for the simulator and macOS
         run: XCODE="$(xcode-select -p | sed 's#/Contents/Developer##')" ./ports/apple/build.sh
       - name: Run the unit tests
+        timeout-minutes: 12
         run: XCODE="$(xcode-select -p | sed 's#/Contents/Developer##')" ./ports/apple/test.sh
       - name: Keep the logs
-        if: failure()
+        if: failure() || cancelled()
         uses: actions/upload-artifact@v7
         with:
           name: apple-logs
-          path: ports/apple/build/*.log
+          path: |
+            ports/apple/build/*.log
+            ports/apple/build/tests.xcresult
           retention-days: 7
 
   # Checks the names and content of the fragments in changelog.d/. A pull

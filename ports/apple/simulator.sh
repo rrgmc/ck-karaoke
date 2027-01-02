@@ -11,5 +11,6 @@ if [ -z "$id" ]; then
 fi
 was_off=1
 [[ "$line" != *"(Booted)"* ]] || was_off=0
-[ "$was_off" = 0 ] || xcrun simctl boot "$id"
-xcrun simctl bootstatus "$id" > /dev/null
+echo "starting $1"
+# The first start of a new simulator takes minutes, because it moves its data first. This shows how far it is.
+xcrun simctl bootstatus "$id" -b | awk '/^\t/ && $0 != last { print; fflush(); last = $0 }'
