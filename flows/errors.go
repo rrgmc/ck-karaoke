@@ -41,6 +41,7 @@ const (
 	CodeBadBackup       Code = "bad-backup"
 	CodeNewerBackup     Code = "newer-backup"
 	CodeEmptyBackup     Code = "empty-backup"
+	CodeNoSongList      Code = "no-song-list"
 )
 
 // Error is a failure as an app gets it: a code to act on and the sentence to
@@ -83,6 +84,7 @@ var knownErrors = []struct {
 	{ErrRequestsClosed, CodeRequestsClosed, "The host has paused requests for now."},
 	{ErrWrongCode, CodeWrongCode, "That code does not open anything. Check it and try again."},
 	{ErrUnsupported, CodeUnsupported, "This is not available here."},
+	{ErrNoSongList, CodeNoSongList, "There is no song list yet."},
 	{favorites.ErrNoName, CodeFolderNoName, "A folder needs a name."},
 	{favorites.ErrDuplicateName, CodeFolderDuplicate, "A folder with that name already exists."},
 	{favorites.ErrLastFolder, CodeLastFolder, "This is the only folder left, so it cannot be deleted."},
@@ -96,7 +98,8 @@ var knownErrors = []struct {
 	{xmlbackup.ErrEmpty, CodeEmptyBackup, "There are no songs in this file."},
 }
 
-// Fail words an error in a language. It returns nil for a nil error.
+// Fail words an error in a language. It returns nil for a nil error, and an
+// *Error as it is.
 //
 // A known error gets its translated sentence. Anything else is shown as it is,
 // since that is more use to someone reporting a problem than a vague
@@ -105,12 +108,24 @@ func Fail(lang i18n.Lang, err error) *Error {
 	if err == nil {
 		return nil
 	}
+	var done *Error
+	if errors.As(err, &done) {
+		return done
+	}
 	for _, k := range knownErrors {
 		if errors.Is(err, k.err) {
 			return &Error{Code: k.code, Said: lang.T(k.msg), err: err}
 		}
 	}
 	return &Error{Code: CodeFailed, Said: err.Error(), err: err}
+}
+
+// fail is Fail as the error a step returns.
+func (f Flows) fail(err error) error {
+	if err == nil {
+		return nil
+	}
+	return Fail(f.Lang, err)
 }
 
 // ErrorText is the sentence Fail would show.

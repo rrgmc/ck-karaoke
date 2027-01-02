@@ -80,21 +80,16 @@ type Server struct {
 	defaultLan atomic.Int64
 	// stopping is closed when shutdown begins, so the event streams let go of
 	// their connections.
-	stopping chan struct{}
-	stopOnce sync.Once
-	// refreshing guards against piling up queue requests, which take about two
-	// seconds each.
-	refreshing atomic.Bool
+	stopping  chan struct{}
+	stopOnce  sync.Once
+	refresher flows.Refresher
 	// runID identifies this run of the server. The ⋯ toggle's cookie carries
 	// it, so the toggle starts off each time the app starts.
 	runID string
 }
 
-// DefaultLanguage is what the language filter starts on. The catalogue is
-// mostly Portuguese, but the filter opening on one language rather than all of
-// them is the point: eleven thousand songs in a language you do not sing is a
-// worse starting page than two thousand in one you do.
-const DefaultLanguage = "English"
+// DefaultLanguage is what the language filter starts on.
+const DefaultLanguage = flows.DefaultLanguage
 
 // Options are the settings that are not wiring.
 type Options struct {

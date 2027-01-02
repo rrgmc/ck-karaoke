@@ -14,18 +14,18 @@ import (
 
 // Song is one catalogue entry. ID is what the device's commands take.
 type Song struct {
-	ID       int
-	Title    string
-	Artist   string
-	Language string
-	LanType  int
+	ID       int    `json:"id"`
+	Title    string `json:"title"`
+	Artist   string `json:"artist"`
+	Language string `json:"language"`
+	LanType  int    `json:"language_id"`
 }
 
 // Language is a catalogue language and how many songs it holds.
 type Language struct {
-	LanType int
-	Name    string
-	Songs   int
+	LanType int    `json:"id"`
+	Name    string `json:"name"`
+	Songs   int    `json:"songs"`
 }
 
 // Artist is a performer in the catalogue.
@@ -33,9 +33,9 @@ type Language struct {
 // Names are stored truncated to 24 characters, so long ones arrive clipped
 // ("Zezé Di Camargo e Lucian"). That is the device's data, not a bug here.
 type Artist struct {
-	ID    int
-	Name  string
-	Songs int
+	ID    int    `json:"id"`
+	Name  string `json:"name"`
+	Songs int    `json:"songs"`
 }
 
 // Query selects songs. A zero Query lists the whole catalogue.
