@@ -10,8 +10,11 @@ struct CKApp: App {
         Look.apply()
     }
 
+    /// None when a launch argument opens something else.
+    @State private var app = Launch.app()
+
     var body: some Scene {
-        WindowGroup { StartView() }
+        WindowGroup { StartView(app: app) }
     }
 }
 

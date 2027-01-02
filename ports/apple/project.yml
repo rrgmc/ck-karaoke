@@ -95,6 +95,8 @@ targetTemplates:
         # Without this one the system drops every packet to the local network and says nothing. People read
         # both texts in the `InfoPlist.strings` of the app's folder.
         NSLocalNetworkUsageDescription: ${network}
+        # Only to learn what the person answered; see LocalNetwork.swift.
+        NSBonjourServices: [_ckkaraoke._tcp]
         NSCameraUsageDescription: Reads a favorites code shown on another device, to copy songs across.
   MacApp:
     platform: macOS
@@ -117,6 +119,7 @@ targetTemplates:
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         LSApplicationCategoryType: public.app-category.music
         NSLocalNetworkUsageDescription: ${network}
+        NSBonjourServices: [_ckkaraoke._tcp]
         NSCameraUsageDescription: Reads a favorites code shown on another device, to copy songs across.
 
 targets:

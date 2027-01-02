@@ -1,14 +1,19 @@
 package webui
 
 import (
+	"bytes"
+	"fmt"
 	"go/ast"
 	"go/parser"
 	"go/token"
 	"html/template"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -153,14 +158,51 @@ func goMessages(t *testing.T, pattern string) []string {
 	return out
 }
 
+// swiftWord is a text of the native Apple apps: words("…") takes it first, and
+// words.count(n, "…", "…") the singular and the plural after the count.
+var swiftWord = regexp.MustCompile(`words(?:\(\s*|\.count\(\s*[^",]+,\s*)("(?:[^"\\]|\\.)*")(?:\s*,\s*("(?:[^"\\]|\\.)*"))?`)
+
+// swiftMessages collects the literal messages of the native Apple apps.
+func swiftMessages(t *testing.T, folder string) []string {
+	t.Helper()
+	var out []string
+	require.NoError(t, filepath.WalkDir(folder, func(path string, d fs.DirEntry, err error) error {
+		if err != nil || filepath.Ext(path) != ".swift" {
+			return err
+		}
+		source, err := os.ReadFile(path)
+		if err != nil {
+			return err
+		}
+		for _, m := range swiftWord.FindAllSubmatch(source, -1) {
+			literals := m[1:2]
+			if bytes.HasPrefix(m[0], []byte("words.count")) {
+				literals = m[1:]
+			}
+			for _, literal := range literals {
+				// A Swift literal without an escape is one of Go as well.
+				s, err := strconv.Unquote(string(literal))
+				if err != nil {
+					return fmt.Errorf("%s: %s: %w", path, literal, err)
+				}
+				out = append(out, s)
+			}
+		}
+		return nil
+	}))
+	require.NotEmpty(t, out, "no texts in %s", folder)
+	return out
+}
+
 // usedMessages is every message the app translates: the web UI's templates and
-// Go code, the steps behind them, and the desktop port, which shares the
-// catalogue.
+// Go code, the steps behind them, and the desktop port and the native Apple
+// apps, which share the catalogue.
 func usedMessages(t *testing.T) []string {
 	used := templateMessages(t)
 	used = append(used, goMessages(t, "*.go")...)
 	used = append(used, goMessages(t, "../ports/desktop/*.go")...)
 	used = append(used, goMessages(t, "../flows/*.go")...)
+	used = append(used, swiftMessages(t, "../ports/apple/Shared")...)
 	used = append(used, flows.ErrorMessages()...)
 	slices.Sort(used)
 	return slices.Compact(used)
