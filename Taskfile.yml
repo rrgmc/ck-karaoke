@@ -107,6 +107,28 @@ tasks:
     cmds:
       - go run ./internal/cmd/gennative -check
 
+  # Native Apple apps (macOS only)
+
+  apple:
+    desc: Build the native iOS and macOS apps (pass options after --, for example task apple -- --sim-only)
+    platforms: [darwin]
+    cmds:
+      - ./ports/apple/build.sh {{.CLI_ARGS}}
+
+  apple:test:
+    desc: Run the native apps' unit tests on a simulator
+    platforms: [darwin]
+    cmds:
+      - ./ports/apple/build.sh --no-app
+      - ./ports/apple/test.sh {{.CLI_ARGS}}
+
+  apple:gallery:
+    desc: Save pictures of the native apps' shared pieces in dist/apple-gallery
+    platforms: [darwin]
+    cmds:
+      - ./ports/apple/build.sh --sim-only
+      - ./ports/apple/gallery.sh {{.DIST}}/apple-gallery {{.CLI_ARGS}}
+
   # Android
 
   android:
@@ -168,4 +190,4 @@ tasks:
   clean:
     desc: Remove build outputs
     cmds:
-      - rm -rf {{.DIST}} bin ports/desktop/build/bin ports/android/app/build ports/android/build ports/ios/build ports/ios/Frameworks
+      - rm -rf {{.DIST}} bin ports/desktop/build/bin ports/android/app/build ports/android/build ports/ios/build ports/ios/Frameworks ports/apple/build
