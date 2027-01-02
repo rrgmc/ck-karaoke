@@ -168,11 +168,12 @@ works only while a song plays.
 | | Today | Native |
 |---|---|---|
 | iOS | The session closes when the background time ends, after about 26 seconds | The same |
-| Android | A service with a notification holds the session for ten minutes | The same |
+| Android, CK Karaoke | A service with a notification holds the session for ten minutes | The same |
+| Android, CK Queue Remote | The same service | No service. The app stops asking the queue manager, and asks again when it returns |
 | macOS | The session stays while the window is open | The same |
 
-**On Android the service stays, with its notification, its permissions and Google Play's form.** What it
-holds changes: today a server process, and then the session inside the app.
+**In CK Karaoke for Android the service stays, with its notification, its permissions and Google Play's
+form.** What it holds changes: today a server process, and then the session inside the app.
 
 **The reason is RakNet.** A session is a connection with a state, and not a request that can be repeated:
 
@@ -191,6 +192,9 @@ of `ports/android/README.md` stay as well:
 - **The session closes before the service stops.** After that Android may freeze the app, and the unit
   would keep a place for a phone that has gone.
 - Coming back after the ten minutes opens a new session without a tap.
+
+**CK Queue Remote for Android has no service.** It speaks HTTP to the queue manager, so there is no session
+to keep. The service, its permissions and the notification question are only in the manifest of CK Karaoke.
 
 ## The branch `native-apps`
 
@@ -290,8 +294,8 @@ command that changes stored state on the unit still needs the owner's yes.
 ### 9. Android: CK Queue Remote
 
 - [ ] The second flavor, the sweep for the queue manager, and milestone 7's screens.
-- [ ] The service, as today. This app speaks HTTP to the queue manager and has no RakNet session, so the
-      owner may still decide to leave the service out here.
+- [ ] No service, no notification and none of their permissions in this flavor, checked in the built APK.
+      The state is current again right after the app returns.
 - [ ] Favorites between the two apps, through today's intent and its signature permission.
 
 ### 10. macOS: both apps
@@ -354,8 +358,8 @@ nothing is converted.
 Made on 2027-01-02:
 
 1. **All milestones go to the branch `native-apps`**, and to `master` at the end.
-2. **Android keeps the background service** and its notification, because a RakNet session is not trivial
-   to open and to keep.
+2. **CK Karaoke for Android keeps the background service** and its notification, because a RakNet session
+   is not trivial to open and to keep. CK Queue Remote has no such session, and loses the service.
 3. **The web-based iOS and Android projects stay**, to build by hand, as in KaraokeMachine.
 4. **The App Store waits for the native app.** Nothing was sent to Apple yet, and its pictures and
    texts would change.
