@@ -226,15 +226,18 @@ command that changes stored state on the unit still needs the owner's yes.
 
 - [x] The branch `native-apps`, with this plan.
 - [x] The [choices of the owner](#choices-of-the-owner).
-- [ ] `docs/ARCHITECTURE.md` and `CLAUDE.md`: native screens over the Go core, and who assembles what.
+- [x] `docs/ARCHITECTURE.md`: native screens over the Go core, and who assembles what.
+- [ ] The same in the rules of `CLAUDE.md`, once the owner has approved the wording.
 
 ### 1. `flows` and `session`
 
 - [x] Move the backend types and `Device`. No change in behavior.
 - [x] Move the steps in one pull request, with one commit for each group: songs and queue, player,
       favorites, sharing and backup, song list and settings, singer and host.
-- [ ] `session`, with the demo, the preferences file and the stream of updates. `server.Run` uses its parts.
+- [x] `session`, with the demo, the preferences file and the stream of updates. `server.Run` uses its parts.
 - [ ] The debug server and the Windows app run against a unit as before.
+      Checked without a unit: the debug server starts, prints its `listening` line, serves its pages in
+      the demo and ends cleanly. Left: the debug server and the Windows app against a real unit.
 
 ### 2. The bridge
 

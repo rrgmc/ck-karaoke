@@ -17,10 +17,11 @@ favorites/             favorites folders (SQLite)
   qrshare/             one folder as a numeric QR code
   xmlbackup/           every folder as an XML backup file
 flows/                 what each button does, and every sentence, without a screen
+session/               a whole app without a socket, for native screens and for server
 webui/                 the web UI: handlers, templates, static assets, event stream
 i18n/                  translations: language matching and the pt-BR catalogue
 demo/                  a simulated unit with invented songs, for trying the app
-server/                assembles the whole server from a Config
+server/                the web pages over the parts of session, from a Config
 cmd/ck-karaoke-server/ debug server for the command line (also the Android binary)
 updates/               the check for newer versions of the apps
 queue/                 the queue manager: fair queue, unit feeder, KaraokeMachine API, assembly
@@ -30,6 +31,7 @@ ports/ios/             iOS app (Swift) and its Go bridge
 ports/desktop/         Windows, macOS and Linux app (Wails v2, separate Go module)
 ports/queue-desktop/   the queue manager in the system tray (separate Go module)
 assets/icon/           icon source
+internal/fakeunit/     a small unit on the loopback, for tests
 internal/appicon/      the app icon: geometry, backgrounds and drawing
 internal/cmd/genicon/  renders the icon rasters
 internal/cmd/gennative/ writes the native apps' icons and colors

@@ -12,6 +12,7 @@ or any of the apps.
 | `favorites/qrshare` | one folder as a numeric QR code |
 | `favorites/xmlbackup` | every folder as an XML backup file |
 | `flows` | what the apps do, step by step, without a screen: the backends, browsing, the queue, the player, favorites, settings, and the sentences |
+| `session` | a whole app without a socket: the machine, the song list, the demo, the preferences, and a stream of updates |
 | `webui` | the web UI: handlers, templates, static assets, event stream |
 | `server` | assembles the whole server from a `Config` |
 | `updates` | tells when a newer release of one of the apps is out |
@@ -36,11 +37,40 @@ if err := c.Reserve(ctx, "19535"); err != nil {
 }
 ```
 
-## Names that moved to `flows`
+## Names that moved
 
 The backend types and `Device` are in `flows`. `webui` keeps their names as
 aliases, so `webui.Backend` and `flows.Backend` are the same type. New code uses
 `flows`.
+
+`BackendUnit`, `BackendQueue`, `LocalZone`, `EnvZoneName` and `EnvZoneOffset` are
+in `session`, and `server` keeps their names.
+
+## An app without the web pages
+
+`session` is for a screen that is not a web page. `Open` starts the app, the
+methods are its steps, and `Next` tells what changed:
+
+```go
+s, err := session.Open(session.Options{Dir: "data", Languages: []string{"en-US"}})
+if err != nil {
+	return err
+}
+defer s.Close() // waits until the unit knows that the app has gone
+
+for {
+	u, err := s.Next(ctx)
+	if err != nil {
+		return err
+	}
+	if u.Kind == session.KindNow {
+		fmt.Println(u.Now.Title, u.Now.Position)
+	}
+}
+```
+
+`Open` searches the local network for the unit, unless `Options.Address` names
+one.
 
 ## The RakNet fork
 
