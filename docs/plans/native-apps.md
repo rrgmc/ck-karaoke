@@ -149,6 +149,7 @@ Settings. *My songs* stands at the top of Queue, as in KM Remote.
 
 **These stay the same, by decision:**
 
+- Volumes have a plus and a minus button on every platform, and no slider. The unit has 13 steps.
 - The transport is on Now. The player bar has none, so nobody stops a song by accident.
 - ⋯ is off at each start, and needs turning on.
 - CK Queue Remote has no way to reach the unit.
@@ -292,6 +293,7 @@ command that changes stored state on the unit still needs the owner's yes.
 
 - [x] The Gradle project with its wrapper, a `task`, and the shared pieces with a gallery.
 - [ ] The NDK build of the Go core, and JNA in the app.
+- [ ] Plus and minus buttons for the volumes, in place of the sliders of the shared pieces.
 - [ ] Everything in milestones 3 to 6, with the back gesture, edge-to-edge drawing and TalkBack.
 - [ ] The service with its notification. After the ten minutes, after *Stop* and after swiping the app away,
       check on the unit that its place is free.
@@ -369,3 +371,4 @@ Made on 2027-01-02:
 3. **The web-based iOS and Android projects stay**, to build by hand, as in KaraokeMachine.
 4. **The App Store waits for the native app.** Nothing was sent to Apple yet, and its pictures and
    texts would change.
+5. **Volumes have plus and minus buttons** on every platform.
