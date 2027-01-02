@@ -1,0 +1,322 @@
+# Plan: native apps for Android, iOS and macOS
+
+**What.** CK Karaoke and CK Queue Remote become native apps on Android, iOS and macOS. They do what
+the web-based apps do today, and each platform draws them with its own controls. They keep the icons,
+the colors, the words and the data of the apps that people have.
+
+**The web app stays.** Windows and Linux go on shipping it in the Wails window, and
+`cmd/ck-karaoke-server` goes on serving it. The queue manager and its tray app do not change.
+
+**The model is KaraokeMachine's KM Remote**, which made this move in its release 1.43.0. Its plan
+([`remote-native.md`](https://github.com/rrgmc/karaokemachine/blob/master/docs/plans/remote-native.md)),
+its decisions (`docs/decisions/remotes.md`) and its two projects under `ports/remote` are the
+reference. The general lessons are in the
+[Swift](https://github.com/RangelReale/personal-ai-shared/blob/master/app-guides/swift.md) and
+[Android](https://github.com/RangelReale/personal-ai-shared/blob/master/app-guides/android.md) guides.
+
+## Requirement: the old iPad
+
+**Every iOS milestone ends on an iPad (6th generation) with iPadOS 17, in a Release build.** That
+device cannot get a newer system. KM Remote runs on it, and these apps must run as well.
+
+- **iOS 17.0 is the minimum**, in `project.yml` and in the Go build. Anything newer stands behind
+  `if #available` and has a plain version for iPadOS 17.
+- **The lists follow what KM Remote measured there**: a `List` and never a `LazyVStack`, exactly one
+  view for each row, no menu or popover on a row, and no view that watches the scroll position. The
+  song list has about eleven thousand songs.
+- **The target is KM Remote's own result**: about 55 frames a second and no hitches in fast swipes
+  through the song list, measured far down the list with seven rounds or more.
+- **The QR reader uses AVFoundation.** VisionKit's scanner does not run on that iPad.
+- **The simulator proves none of this.** It runs iOS 27 on the Mac's processor.
+- **A trial app goes on the iPad first**, with an ID and data of its own (`com.rrgmc.ckkaraoke.native`,
+  shown as *CK Native*). The installed app and its favorites stay untouched until milestone 11.
+
+## What is chosen
+
+| Question | Answer |
+|---|---|
+| Core | The Go code of today, linked into the app. No web server and no web view inside a native app |
+| iOS and macOS | One SwiftUI project in Swift 6. iOS 17 and macOS 14 are the minimum |
+| Android | Kotlin, Jetpack Compose and Material 3, with the versions of the shared guide. Android 8 (API 26) stays the minimum, and `arm64` the only processor |
+| Two apps | Both come from the same sources, as today. Which one is fixed when the app is built |
+| Order | iOS, then Android, then macOS. CK Karaoke first, then CK Queue Remote |
+| Dark mode | The native apps follow the system. The web pages stay light |
+| Tablets and the Mac | A sidebar, the list beside it, and a player bar that is always visible |
+| Starting point for the screens | KM Remote's Swift and Kotlin pieces, copied and adapted: buttons, rows, filters, lists, QR reader, backup steps, sidebar, menu bar |
+
+## What differs from KaraokeMachine
+
+| | KM Remote | Here |
+|---|---|---|
+| Core | Rust, with bindings made by UniFFI | Go, which UniFFI does not support. See [The bridge](#the-bridge) |
+| Connection | HTTP. Nothing is open between two requests | CK Karaoke holds a RakNet session, and the unit has five places for them. The app must close it when it leaves the screen |
+| Apps | One | Two, which also send favorites to each other |
+| Demo | None | A simulated unit. Apple's reviewers need it, and the tests use it |
+| Now | Position slider and song length | Position and lyrics, without a length. Song, microphone and echo volumes |
+| Queue | Moves to any place at once | The unit removes songs and adds them back, which takes seconds |
+| Song list | Copied from the machine, often | Downloaded once, or imported from a file |
+| Mac | Apple silicon only | Apple silicon and Intel, as the disk image today |
+
+## How it is built
+
+```
+SwiftUI (iOS, macOS)      Compose (Android)          templates, routes, cookies
+          \                  /                                  |
+           ports/native (C API, JSON)                         webui
+                     |                                          |
+                  session ------------------+------------------ server
+                                            |
+                                          flows       what each action does, and every sentence
+                                            |
+                      client   catalog   favorites   queue/remote   demo   updates   i18n
+```
+
+**`flows` is new, and it is the main Go change.** Today the steps behind each button are inside the
+handlers of `webui`, mixed with forms, cookies and HTML. These move to `flows`, and return typed
+results:
+
+- `Backend` with its optional interfaces, `Capabilities`, `Status`, `Queue` and the errors;
+- `Device`, the long-lived session to the unit;
+- browsing, the queue with its titles, the player, favorites, sharing, backup, the song list, the
+  settings, the singer and the host;
+- the sentences that these answer with.
+
+`webui` keeps the templates, the routes, the cookies and the event stream. Names that it exports today
+stay as aliases, because `docs/LIBRARY.md` lists the package.
+
+**`session` is the whole app without a socket.** It opens the data folder, picks the backend, downloads
+the song list, runs the demo, and tells each change. `server.Run` and the native apps then assemble the
+same parts. Preferences that are cookies today go to `preferences.json` in the data folder.
+
+### The bridge
+
+**Four C functions, with JSON as the message format:** open, call, next update, and close.
+
+- `call` takes the name of a step and its values, and answers when the step is done.
+- `next update` waits until something changed. It returns the newest state of each kind, so a slow or
+  frozen app gets the present and no backlog.
+- Neither needs a callback from Go into Swift or Kotlin. Both block, so the apps call them on threads
+  of their own and never on Swift's shared task threads.
+- **The Swift and Kotlin types are generated** from the Go types by `internal/cmd/gennative`, and
+  committed. CI fails when they are out of date. A changed field is then a compile error, as with UniFFI.
+- Swift links a static archive, as `ports/ios` does today. Kotlin loads a shared library through JNA,
+  as KM Remote does.
+
+| Alternative | Why not |
+|---|---|
+| `gomobile bind` | It cannot pass a list of records, has no `async` calls, and is still experimental |
+| The web server with a JSON API | It keeps a server running on the phone. KaraokeMachine turned it down for the same reason |
+| A new core in Swift and Kotlin | The protocol, the search and the favorites would exist three times |
+
+**Checked on 2027-01-02:** the present iOS bridge compiles as a shared library for Android with NDK
+28.2 and 16 KB pages (18 MB), and as an archive for iOS 17, and for macOS 14 on both processors. It was
+compiled, and not run.
+
+### Words, icons and colors
+
+- **The words stay in `i18n`**, in English and Brazilian Portuguese. Only texts that the system shows,
+  such as the camera permission, are in platform files.
+- **The icons come from `webui/templates/_icon.html`.** `gennative` writes them as an Apple asset
+  catalog and Android drawables.
+- **One table holds the colors**, with a light and a dark value for each name. Light is today's
+  `app.css`. CK Karaoke stays teal and CK Queue Remote amber. A test checks the contrast.
+
+### Where the files go
+
+| Path | Holds |
+|---|---|
+| `flows`, `session` | the steps, and the app without a socket |
+| `ports/native` | the C API |
+| `ports/apple` | the XcodeGen project: `Shared`, `iOS`, `macOS` |
+| `ports/android-native` | the Gradle project. It becomes `ports/android` in milestone 11 |
+
+## What the person sees
+
+| Today | iPhone | Android phone | iPad, Android tablet, Mac |
+|---|---|---|---|
+| Tab bar: Songs, Now, Queue, Settings | Tab bar | Navigation bar | Sidebar. On the Mac, Settings is the Settings window |
+| Songs, Artists, Favorites switch | Segmented control | Filled track | Sidebar entries |
+| Search box, language, A–Z | `.searchable`, menus | Filled field, menus | Search field in the toolbar, and the same menus |
+| ⋯ shows *play next* and *play now* on every row | The same | The same | The same |
+| Folder sheet for the star | Sheet | Bottom sheet | Popover |
+| Now: transport, key, tempo, volumes, melody, lyrics | The same, with round buttons | The same | Player bar with the song, and the full card one click away |
+| Queue: ↑, ↓ and ✕ | The same, and a swipe removes | The same | The same |
+| QR code, backup, song list file | Camera, share sheet, Files | Camera, system pickers | Camera, save and open panels |
+| Banner when the unit is away | A message once, and gray buttons | The same | The player bar's place says it |
+
+**CK Queue Remote has five tabs at most**, because an iPhone shows no more: Songs, Now, Queue, Host and
+Settings. *My songs* stands at the top of Queue, as in KM Remote.
+
+**These stay the same, by decision:**
+
+- The transport is on Now. The player bar has none, so nobody stops a song by accident.
+- ⋯ is off at each start, and needs turning on.
+- CK Queue Remote has no way to reach the unit.
+- Sharing and restoring only add songs.
+- The iOS apps and the copies from Google Play do not check for newer versions.
+
+**These differ on purpose:** dark mode, a word under every tab, and a field for the unit's address in
+Settings. Today that field appears on iOS only after a failure.
+
+**The queue has no dragging.** On the unit, each place that a song moves costs several commands, and
+works only while a song plays.
+
+**Left out:** widgets, Live Activities, lock-screen controls and watch apps.
+
+## When the app leaves the screen
+
+| | Today | Native |
+|---|---|---|
+| iOS | The session closes when the background time ends, after about 26 seconds | The same |
+| Android | A service with a notification holds the session for ten minutes | The session closes after five seconds, and no service runs |
+| macOS | The session stays while the window is open | The same |
+
+**On Android the service, its notification and its permission go away.** They exist because the server is
+a process of its own. Coming back then costs a new connection, which took 0.2 seconds on iOS. Google Play's form
+and video about the service go away too. The session must close before Android freezes the app, or the
+unit keeps a place for a phone that has gone.
+
+## How the work reaches `master`
+
+- **Each piece goes to `master` in a small pull request.** KaraokeMachine used a long-lived branch. Here
+  the new projects are in folders of their own, and no release builds them before milestone 11.
+- `flows` changes code that is released. Its pull requests only move code, and the tests of the web
+  pages must pass unchanged.
+- **CI gets a component for each new folder**, with its path rules, in the pull request that adds the folder.
+- Changelog fragments wait for milestone 11.
+
+## Milestones
+
+A milestone is finished when its tests pass and the app ran against a real unit or queue manager. Every
+command that changes stored state on the unit still needs the owner's yes.
+
+### 0. The decision
+
+- [ ] This plan, and the [choices to confirm](#choices-to-confirm).
+- [ ] `docs/ARCHITECTURE.md` and `CLAUDE.md`: native screens over the Go core, and who assembles what.
+
+### 1. `flows` and `session`
+
+- [ ] Move the backend types and `Device`. No change in behavior.
+- [ ] Move the steps, one pull request for each group: songs and queue, player, favorites, sharing and
+      backup, song list and settings, singer and host.
+- [ ] `session`, with the demo, the preferences file and the stream of updates. `server.Run` uses its parts.
+- [ ] The debug server and the Windows app run against a unit as before.
+
+### 2. The bridge
+
+- [ ] `ports/native` and the generator, for types, icons and colors, with its check in CI.
+- [ ] Go tests: open without a unit, browse, queue a song in the demo, lose the connection, close cleanly.
+- [ ] One Swift test and one Kotlin test that load the library, call it and receive an update.
+- [ ] Builds for the iOS device and simulator, macOS on both processors, and Android with 16 KB pages.
+- [ ] **On the iPad:** a bare app that opens the session, finds the unit and lists songs. This proves
+      iPadOS 17 before any screen is built.
+
+### 3. iOS: find the unit and browse
+
+- [ ] The project, the build script, a `task`, and the trial app.
+- [ ] The shared pieces in light and dark, with a gallery.
+- [ ] First start: local network permission, the search, an address typed by hand, the download with
+      its progress, the import of a file, and the demo.
+- [ ] Songs and artists: search, language, A–Z, endless scrolling, and the place in the list.
+- [ ] **On the iPad:** browse with the unit on and off. Measure the scrolling against the target.
+
+### 4. iOS: control
+
+- [ ] `+`, *play next* and *play now*, with the answer on the row.
+- [ ] Now, with the lyrics, and the queue.
+- [ ] The session closes in the background and comes back without a tap.
+- [ ] **On the iPad and an iPhone:** an evening beside the current app.
+
+### 5. iOS: favorites
+
+- [ ] Folders, the star and its sheet.
+- [ ] Share by QR code, in both directions with the current app.
+- [ ] Backup and restore, with a file from the current app.
+- [ ] **On the iPad:** the camera reads a code.
+
+### 6. iOS: CK Karaoke complete
+
+- [ ] Settings: language, unit, name on the unit, song list file, demo, licenses, privacy.
+- [ ] The iPad layout: sidebar and player bar, both ways up and in a narrow window.
+- [ ] VoiceOver, large text, landscape, Portuguese.
+- [ ] Every route of `webui` is checked against the app. A missing one is built, or listed here.
+- [ ] **Stop and decide** whether the result is good enough to go on. Correct the design before it is copied.
+
+### 7. iOS: CK Queue Remote
+
+- [ ] The search for the queue manager, and its song list.
+- [ ] Requests, the singer's name, *My songs*, the access code and the Host tab.
+- [ ] Favorites sent between the two apps, also when one of them is still web-based.
+- [ ] **On the iPad:** a guest and a host, against a queue manager.
+
+### 8. Android: CK Karaoke
+
+- [ ] The Gradle project with its wrapper, the NDK build, a `task`, and the shared pieces.
+- [ ] Everything in milestones 3 to 6, with the back gesture, edge-to-edge drawing and TalkBack.
+- [ ] The session closes after five seconds in the background. Check on the unit that its place is free.
+- [ ] **On a phone and the tablet emulator**, with the release build.
+
+### 9. Android: CK Queue Remote
+
+- [ ] The second flavor, the sweep for the queue manager, and milestone 7's screens.
+- [ ] Favorites between the two apps, through today's intent and its signature permission.
+
+### 10. macOS: both apps
+
+- [ ] Sidebar, player bar, Settings window, and a menu bar with a shortcut for each command.
+- [ ] Save and open panels, the camera, and the notice about a newer version.
+- [ ] Debug builds have an ID and a data folder of their own, so no test opens real favorites.
+
+### 11. The switch
+
+**A native app replaces the web-based one and keeps its data.** The Go core writes the files in both, so
+nothing is converted.
+
+| | ID, for CK Karaoke and CK Queue Remote | Data folder, as today |
+|---|---|---|
+| Android | `com.rrgmc.ckkaraoke`, `com.rrgmc.ckqueueremote` | `files/data` |
+| iOS | the same | `Application Support/ckkaraoke` |
+| macOS | the same | `Application Support/CK Karaoke`, `CK Queue Remote` |
+
+- [ ] **Take over the rest at the first start:** the typed address and name (`SharedPreferences`,
+      `UserDefaults`) and the chosen language, a cookie of the web view. Prove this on each platform first.
+- [ ] Android keeps the activity `com.rrgmc.ckkaraoke.MainActivity` in both apps, or the icon leaves the
+      home screen.
+- [ ] Packages with today's file names: signed APK and AAB, unsigned IPA, signed and notarized universal
+      disk image with the camera entitlement. `release.yml`, the manifests and the notes follow.
+- [ ] Remove the web wrappers `ports/ios` and `ports/android`, and the macOS part of
+      `ports/desktop/package.sh`. Keep what the tray app takes from there.
+- [ ] Update tests from the last web-based release, with favorites, a name, an address and a language:
+      Android emulator, iOS simulator, macOS.
+- [ ] **On the iPad:** update the real app from the last web-based release. The favorites stay.
+- [ ] Windows and Linux: the packages install over the older ones, and nothing changes for the person.
+- [ ] Documents: README in both languages, site, `BUILDING.md`, `ARCHITECTURE.md`, the privacy policy
+      (it mentions the server inside the app), the store texts and pictures, the French declaration, and
+      the port table in `CLAUDE.md`.
+- [ ] The owner's full test, then a normal release. Add the lessons to the shared guides, and delete this plan.
+
+**What the update takes away**, which the release notes must say first:
+
+- **iOS 15 and 16**, and **macOS 10.13 to 13**, keep the version they have.
+- The installed Mac app still announces the new version there, because the manifest names no minimum system.
+
+## Risks
+
+| Risk | What is done about it |
+|---|---|
+| `flows` breaks the released web app | It comes first, in pull requests that only move code, with the page tests unchanged |
+| The iPad is too slow, or a control is missing on iPadOS 17 | A bare app runs there in milestone 2, and each iOS milestone ends there |
+| An app that Android freezes keeps its place on the unit | The session closes after five seconds, and milestone 8 checks it on a real unit |
+| The Go library behaves differently inside an Android app than as a process | The Kotlin test in milestone 2 comes before any Android screen |
+| Two projects copy KM Remote's pieces and then drift apart | Accepted. A shared library for both is worth a look after the switch, and not before |
+
+## Choices to confirm
+
+1. **Android without the service and its notification.** The alternative keeps the ten minutes, the
+   permission question and Google Play's form.
+2. **The web wrappers for phones are deleted at the switch.** KaraokeMachine kept its own, to build by
+   hand. Here the web app still runs in Wails and in the debug server, and git keeps the old code.
+3. **Pull requests go straight to `master`**, without a long-lived branch.
+4. **The App Store waits for the native app.** Nothing was sent to Apple yet, and its pictures and
+   texts would change.
