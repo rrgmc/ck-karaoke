@@ -73,3 +73,42 @@ func TestTheBackendMovesToTheAddressFound(t *testing.T) {
 	}
 	assert.Equal(t, qm.URL, b.Addr())
 }
+
+// A suspended backend asks nothing and is offline. Resume reaches the queue
+// manager again.
+func TestSuspendStopsAskingUntilResume(t *testing.T) {
+	qm := kmapitest.New(t, kmapi.Queue, "")
+	b, _ := start(t, qm.URL)
+	require.Eventually(t, b.Online, wait, tick)
+	assert.NoError(t, b.WaitSuspended(t.Context()), "nothing to wait for")
+
+	b.Suspend()
+	b.Suspend()
+	ctx, cancel := context.WithTimeout(t.Context(), wait)
+	defer cancel()
+	require.NoError(t, b.WaitSuspended(ctx))
+	assert.False(t, b.Online())
+
+	b.Resume()
+	b.Resume()
+	require.Eventually(t, b.Online, wait, tick)
+}
+
+// Search moves at once, and takes nothing along that belongs to the queue
+// manager before.
+func TestSearchMovesToAnotherQueueManager(t *testing.T) {
+	first, second := kmapitest.New(t, kmapi.Request, ""), kmapitest.New(t, kmapi.Request, "")
+	var use atomic.Pointer[string]
+	use.Store(&first.URL)
+	b := remote.New(kmclient.New("", nil), slog.New(slog.DiscardHandler))
+	b.UseTokenFile(t.TempDir() + "/access.json")
+	b.SetResolver(func(context.Context, string) (string, error) { return *use.Load(), nil })
+	runBackend(t, b)
+	require.Eventually(t, b.Online, wait, tick)
+
+	b.Client().SetToken("of the first")
+	use.Store(&second.URL)
+	b.Search()
+	require.Eventually(t, func() bool { return b.Online() && b.Addr() == second.URL }, wait, tick)
+	assert.Empty(t, b.Client().Token())
+}
