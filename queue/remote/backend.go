@@ -1,4 +1,4 @@
-// Package remote drives CK Karaoke's pages from a CK Queue Manager, through
+// Package remote drives CK Karaoke's steps from a CK Queue Manager, through
 // its KaraokeMachine API. It is the backend of the CK Queue Remote build,
 // which never opens a session with the karaoke unit itself.
 package remote
@@ -12,12 +12,12 @@ import (
 	"sync"
 	"time"
 
+	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/queue/kmapi/wire"
 	"github.com/rrgmc/ck-karaoke/queue/kmclient"
-	"github.com/rrgmc/ck-karaoke/webui"
 )
 
-// Backend is a webui.Backend over a queue manager's API. Call Run to keep the
+// Backend is a flows.Backend over a queue manager's API. Call Run to keep the
 // event stream open.
 type Backend struct {
 	client *kmclient.Client
@@ -32,8 +32,8 @@ type Backend struct {
 	state        *wire.State
 	queue        *wire.Queue
 	err          error // why it is not online; nil when online
-	onStatus     func(*webui.Status)
-	onQueue      func(*webui.Queue)
+	onStatus     func(*flows.Status)
+	onQueue      func(*flows.Queue)
 	onConnection func(bool, error)
 	// resolve finds the queue manager again; see SetResolver. onReached
 	// runs each time the event stream opens; see OnReached.
@@ -41,6 +41,13 @@ type Backend struct {
 	onReached func()
 	// hooks counts OnReached calls under way, which Run waits for.
 	hooks sync.WaitGroup
+
+	// suspended stops Run from asking. cut ends what Run does now, resumeC is
+	// closed to release it, and parkedC once it has stopped; see Suspend.
+	suspended bool
+	cut       context.CancelFunc
+	resumeC   chan struct{}
+	parkedC   chan struct{}
 }
 
 // Resolver searches for the queue manager. current is the base address in
@@ -90,11 +97,109 @@ func (b *Backend) research(ctx context.Context) {
 	if base == "" || base == current {
 		return
 	}
+	b.forget()
 	b.client.SetBase(base)
 	b.log.Info("queue manager found at a new address", "addr", base, "was", current)
 }
 
-var _ webui.Backend = (*Backend)(nil)
+// forget drops what belongs to the queue manager in use, before a move to
+// another address: there may be another one there. The token and the seat come
+// back from their files by its id.
+func (b *Backend) forget() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.tokenFile != "" {
+		b.client.SetToken("")
+	}
+	b.id, b.name, b.level = "", "", wire.LevelView
+	b.state, b.queue = nil, nil
+}
+
+// Suspend stops asking the queue manager until Resume is called, for an app
+// that leaves the screen. It returns at once; WaitSuspended waits until Run has
+// stopped.
+func (b *Backend) Suspend() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.suspended {
+		return
+	}
+	b.suspended = true
+	b.resumeC, b.parkedC = make(chan struct{}), make(chan struct{})
+	if b.cut != nil {
+		b.cut()
+	}
+}
+
+// Resume asks again after Suspend.
+func (b *Backend) Resume() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if !b.suspended {
+		return
+	}
+	b.suspended = false
+	close(b.resumeC)
+	b.parkedLocked()
+}
+
+// WaitSuspended waits, after Suspend, until nothing more is asked. It needs Run
+// to be running.
+func (b *Backend) WaitSuspended(ctx context.Context) error {
+	b.mu.Lock()
+	parkedC := b.parkedC
+	b.mu.Unlock()
+	if parkedC == nil {
+		return nil
+	}
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-parkedC:
+		return nil
+	}
+}
+
+func (b *Backend) parkedLocked() {
+	if b.parkedC != nil {
+		close(b.parkedC)
+		b.parkedC = nil
+	}
+}
+
+// Search looks for the queue manager now, and moves to the address the
+// resolver gives.
+func (b *Backend) Search() {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.cut != nil {
+		b.cut()
+	}
+}
+
+// begin waits while suspended. It then returns the context of one round of Run,
+// which Suspend and Search end, or false when ctx has ended.
+func (b *Backend) begin(ctx context.Context) (context.Context, bool) {
+	for {
+		b.mu.Lock()
+		if !b.suspended {
+			round, cut := context.WithCancel(ctx)
+			b.cut = cut
+			b.mu.Unlock()
+			return round, ctx.Err() == nil
+		}
+		resumeC := b.resumeC
+		b.parkedLocked()
+		b.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, false
+		case <-resumeC:
+		}
+	}
+}
+
+var _ flows.Backend = (*Backend)(nil)
 
 // New returns a backend for the queue manager c talks to.
 func New(c *kmclient.Client, logger *slog.Logger) *Backend {
@@ -108,9 +213,9 @@ func New(c *kmclient.Client, logger *slog.Logger) *Backend {
 // nothing to reach yet, only something to find.
 func downReason(c *kmclient.Client) error {
 	if c.Base() == "" {
-		return webui.ErrNoQueueManager
+		return flows.ErrNoQueueManager
 	}
-	return webui.ErrQueueManager
+	return flows.ErrQueueManager
 }
 
 // Client is the API client the backend uses.
@@ -121,6 +226,22 @@ func (b *Backend) Run(ctx context.Context) {
 	// Returning with a hook still running would let the caller close what the
 	// hook is using.
 	defer b.hooks.Wait()
+	for {
+		round, ok := b.begin(ctx)
+		if !ok {
+			return
+		}
+		b.follow(round)
+		if ctx.Err() != nil {
+			return
+		}
+		// Cut short by Suspend or Search.
+		b.setStream(false, nil)
+	}
+}
+
+// follow is Run until ctx ends.
+func (b *Backend) follow(ctx context.Context) {
 	backoff := time.Second
 	const maxBackoff = 30 * time.Second
 	for ctx.Err() == nil {
@@ -244,7 +365,7 @@ func (b *Backend) updateErrLocked() (changed, online bool, reason error) {
 	case !b.streaming:
 		err = downReason(b.client)
 	case b.state != nil && !b.state.PlayerOnline:
-		err = webui.ErrAway
+		err = flows.ErrAway
 	}
 	// Both are nil or one of the sentinels, so identity is the comparison.
 	changed = err != b.err
@@ -262,7 +383,7 @@ func (b *Backend) Online() bool {
 // Addr is the queue manager's address.
 func (b *Backend) Addr() string { return b.client.Base() }
 
-// LastError is webui.ErrNoQueueManager, webui.ErrQueueManager, webui.ErrAway
+// LastError is flows.ErrNoQueueManager, flows.ErrQueueManager, flows.ErrAway
 // or nil.
 func (b *Backend) LastError() error {
 	b.mu.Lock()
@@ -271,17 +392,17 @@ func (b *Backend) LastError() error {
 }
 
 // Status is the last state the queue manager sent.
-func (b *Backend) Status() *webui.Status {
+func (b *Backend) Status() *flows.Status {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return b.statusLocked()
 }
 
-func (b *Backend) statusLocked() *webui.Status {
+func (b *Backend) statusLocked() *flows.Status {
 	if b.state == nil {
 		return nil
 	}
-	st := &webui.Status{Position: time.Duration(b.state.PositionMS) * time.Millisecond}
+	st := &flows.Status{Position: time.Duration(b.state.PositionMS) * time.Millisecond}
 	if np := b.state.NowPlaying; np != nil {
 		st.Title = np.Title
 		if np.Origin.Number != nil {
@@ -295,19 +416,19 @@ func (b *Backend) statusLocked() *webui.Status {
 }
 
 // Queue is the last queue the queue manager sent.
-func (b *Backend) Queue() *webui.Queue {
+func (b *Backend) Queue() *flows.Queue {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	return queueOf(b.queue)
 }
 
-func queueOf(q *wire.Queue) *webui.Queue {
+func queueOf(q *wire.Queue) *flows.Queue {
 	if q == nil {
 		return nil
 	}
-	out := &webui.Queue{Total: q.Len, Entries: make([]webui.QueueEntry, len(q.Entries))}
+	out := &flows.Queue{Total: q.Len, Entries: make([]flows.QueueEntry, len(q.Entries))}
 	for i, e := range q.Entries {
-		out.Entries[i] = webui.QueueEntry{
+		out.Entries[i] = flows.QueueEntry{
 			EntryID: strconv.FormatUint(e.ID, 10),
 			SongID:  strconv.FormatUint(uint64(e.Number), 10),
 		}
@@ -348,7 +469,7 @@ func (b *Backend) Control(ctx context.Context, action string, _, _ int) error {
 	case "repeat":
 		verb = "restart"
 	default:
-		return fmt.Errorf("%w: %s", webui.ErrUnsupported, action)
+		return fmt.Errorf("%w: %s", flows.ErrUnsupported, action)
 	}
 	st, err := b.client.Transport(ctx, verb)
 	if err != nil {
@@ -379,15 +500,15 @@ func (b *Backend) SongAction(ctx context.Context, action, songID string) error {
 			b.setQueue(&q)
 		}
 	default:
-		return fmt.Errorf("%w: %s", webui.ErrUnsupported, action)
+		return fmt.Errorf("%w: %s", flows.ErrUnsupported, action)
 	}
 	return wrap(err)
 }
 
 // Capabilities: songs are requested for this phone's singer, entries have
 // ids, and the unit's mixer and cutting ahead are not offered.
-func (b *Backend) Capabilities() webui.Capabilities {
-	return webui.Capabilities{Requests: true, EntryIDs: true, NoMixer: true, NoCutAhead: true}
+func (b *Backend) Capabilities() flows.Capabilities {
+	return flows.Capabilities{Requests: true, EntryIDs: true, NoMixer: true, NoCutAhead: true}
 }
 
 // EntryAction moves an entry one place up or down, or removes it.
@@ -412,7 +533,7 @@ func (b *Backend) EntryAction(ctx context.Context, action, entryID string) error
 		}
 		q, err = b.client.MoveEntry(ctx, entry, max(at, 0))
 	default:
-		return fmt.Errorf("%w: %s", webui.ErrUnsupported, action)
+		return fmt.Errorf("%w: %s", flows.ErrUnsupported, action)
 	}
 	if err != nil {
 		return wrap(err)
@@ -452,14 +573,14 @@ func (b *Backend) entryOf(song int) (uint64, bool) {
 }
 
 // OnStatus registers the status callback.
-func (b *Backend) OnStatus(fn func(*webui.Status)) {
+func (b *Backend) OnStatus(fn func(*flows.Status)) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.onStatus = fn
 }
 
 // OnQueue registers the queue callback.
-func (b *Backend) OnQueue(fn func(*webui.Queue)) {
+func (b *Backend) OnQueue(fn func(*flows.Queue)) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.onQueue = fn
@@ -472,23 +593,23 @@ func (b *Backend) OnConnection(fn func(online bool, reason error)) {
 	b.onConnection = fn
 }
 
-// wrap turns the API's errors into the ones the pages word.
+// wrap turns the API's errors into the ones package flows words.
 func wrap(err error) error {
 	var e *kmclient.Error
 	switch {
 	case err == nil:
 		return nil
 	case errors.Is(err, kmclient.ErrUnauthorized):
-		return fmt.Errorf("%w: %v", webui.ErrNeedsCode, err)
+		return fmt.Errorf("%w: %v", flows.ErrNeedsCode, err)
 	case errors.As(err, &e) && e.Code == "player_offline":
-		return fmt.Errorf("%w: %v", webui.ErrAway, err)
+		return fmt.Errorf("%w: %v", flows.ErrAway, err)
 	case errors.As(err, &e) && e.Code == "name_required":
-		return fmt.Errorf("%w: %v", webui.ErrNameRequired, err)
+		return fmt.Errorf("%w: %v", flows.ErrNameRequired, err)
 	case errors.As(err, &e) && e.Code == "requests_closed":
-		return fmt.Errorf("%w: %v", webui.ErrRequestsClosed, err)
+		return fmt.Errorf("%w: %v", flows.ErrRequestsClosed, err)
 	case errors.As(err, &e):
 		return err
 	default:
-		return fmt.Errorf("%w: %v", webui.ErrQueueManager, err)
+		return fmt.Errorf("%w: %v", flows.ErrQueueManager, err)
 	}
 }

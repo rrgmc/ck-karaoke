@@ -129,6 +129,7 @@ func Dial(ctx context.Context, address string, opts Options) (*Client, error) {
 		ProtocolVersion: ProtocolVersion,
 		Password:        Password,
 		PacketHandler:   raknet.PacketHandlerFunc(c.handle),
+		UpstreamDialer:  cutDialer{},
 	}
 	conn, err := dialer.DialContext(ctx, WithDefaultPort(address))
 	if err != nil {

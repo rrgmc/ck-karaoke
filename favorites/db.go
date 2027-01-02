@@ -30,9 +30,9 @@ type DB struct {
 
 // Folder is a named collection of songs.
 type Folder struct {
-	ID    int
-	Name  string
-	Songs int
+	ID    int    `json:"id"`
+	Name  string `json:"name"`
+	Songs int    `json:"songs"`
 }
 
 // Open opens the favorites database, creating it if it does not exist.

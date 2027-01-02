@@ -2,18 +2,18 @@
      request, the singers, and a new evening. Every action answers with this
      whole block. */}}
 {{define "_host.html"}}
-{{if .View.Err}}
+{{if .Evening.Problem}}
 <div class="alert alert-warning py-2">{{t "The queue manager is not answering."}}</div>
 {{else}}
 {{with .Error}}<p class="text-danger small">{{.}}</p>{{end}}
 
 <section>
   <h3 class="h6 mt-3">{{t "Waiting for you"}}</h3>
-  {{if .Waiting}}
+  {{if .Evening.Waiting}}
   <ul class="song-list">
-    {{range .Waiting}}
+    {{range .Evening.Waiting}}
     <li class="song-row">
-      <div class="song-name">{{if .Title}}{{.Title}}{{else}}{{t "Song %s" .SongID}}{{end}}</div>
+      <div class="song-name">{{.Name}}</div>
       <div class="song-line">
         <div class="song-sub">{{.Artist}}{{if .Singer}} <span class="queued-by">{{.Singer}}</span>{{end}}</div>
         <div class="song-actions">
@@ -35,7 +35,7 @@
 
 <section>
   <h3 class="h6 mt-3">{{t "Requests"}}</h3>
-  {{if .View.Accepting}}
+  {{if .Evening.Accepting}}
   <p>{{t "Phones can request songs."}}
     <button class="btn btn-sm btn-outline-secondary ms-2" hx-post="/host/close" hx-target="#host">{{t "Pause requests"}}</button></p>
   {{else}}
@@ -46,11 +46,11 @@
 
 <section>
   <h3 class="h6 mt-3">{{t "Singers"}}</h3>
-  {{if .View.Singers}}
+  {{if .Evening.Singers}}
   <ul class="song-list">
-    {{range .View.Singers}}
+    {{range .Evening.Singers}}
     <li class="queue-row">
-      <span class="song-name">{{if .Name}}{{.Name}}{{else}}{{t "No name yet"}}{{end}}</span>
+      <span class="song-name">{{.Shown}}</span>
       <span class="song-sub">{{if .Phone}}{{t "phone"}}{{else}}{{t "added by the host"}}{{end}}</span>
       <button class="btn btn-sm btn-outline-danger" hx-post="/host/remove-singer" hx-vals='{"id":"{{.ID}}"}' hx-target="#host"
               hx-confirm="{{t "Remove %s and their waiting songs?" (or .Name (t "this singer"))}}">{{t "Remove"}}</button>

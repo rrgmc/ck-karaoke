@@ -27,5 +27,5 @@ func (s *Server) showsLink(url string) bool {
 		return true
 	}
 	n := s.updateNotice()
-	return n.Update != nil && (url == n.Link || url == n.Update.URL)
+	return n.Version != "" && (url == n.Link || url == n.Notes)
 }

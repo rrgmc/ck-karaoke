@@ -1,9 +1,6 @@
 package webui
 
-import (
-	"net/url"
-	"strings"
-)
+import "github.com/rrgmc/ck-karaoke/flows"
 
 // youtubeSearch is the helper behind {{ytSearch .Artist .Title}}: a YouTube
 // search for one song, as an ordinary https URL.
@@ -18,12 +15,6 @@ import (
 // how that app decides the local server has died — it stops and restarts it.
 // See RootViewController.showLoadFailure.
 //
-// The artist can be empty: some catalogue rows carry no performer, and
-// searching " - SOME TITLE" is a worse query than the title on its own, so the
-// separator is written only when there is something to its left. The artist is
-// also truncated to 24 characters by the device — "Zezé Di Camargo e Lucian" —
-// which YouTube copes with and this does not try to repair.
-//
 // The result is a whole href and must never be spliced into an existing query
 // string. In href="{{ytSearch …}}" html/template applies urlFilter then
 // urlNormalizer, which leaves valid %XX alone; after a ? it would apply
@@ -32,11 +23,7 @@ import (
 // that pipeline, so a scheme other than http(s) would be defanged rather than
 // quietly shipped.
 func youtubeSearch(artist, title string) string {
-	q := strings.TrimSpace(title)
-	if a := strings.TrimSpace(artist); a != "" {
-		q = a + " - " + q
-	}
-	return youtubeResults + url.QueryEscape(q)
+	return flows.YouTubeURL(artist, title)
 }
 
-const youtubeResults = "https://www.youtube.com/results?search_query="
+const youtubeResults = flows.YouTubeResults

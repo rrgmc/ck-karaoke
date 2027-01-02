@@ -3,15 +3,13 @@ package webui
 import (
 	"context"
 	"errors"
-	"maps"
 	"net/http"
 	"strconv"
 
-	"github.com/rrgmc/ck-karaoke/catalog"
 	"github.com/rrgmc/ck-karaoke/favorites"
 	"github.com/rrgmc/ck-karaoke/favorites/qrshare"
+	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/i18n"
-	"rsc.io/qr"
 )
 
 // syncData drives the pages that carry a folder between two devices.
@@ -63,20 +61,8 @@ type syncData struct {
 // Path is the sync root for this folder, which every screen builds on.
 func (d syncData) Path() string { return "/favorites/sync/" + strconv.Itoa(d.Folder.ID) }
 
-// mergeResult is what a merge did, in the terms the person watching cares
-// about: what arrived, what was already here, and what this device cannot show.
-type mergeResult struct {
-	Folder   string
-	FolderID int
-	Scanned  int
-	Added    int
-	Already  int
-	// Unknown counts ids this catalogue does not carry. They are deliberately
-	// not stored: folder counts come from the favorites database while the
-	// listing is filtered through the catalogue, so keeping an id nothing can
-	// display would make a folder claim more songs than it shows.
-	Unknown int
-}
+// mergeResult is what a merge did.
+type mergeResult = flows.Merged
 
 // syncFolder resolves the folder every sync screen hangs off, sending anyone
 // who arrives with a stale id back to the folder list rather than erroring.
@@ -197,42 +183,15 @@ func (s *Server) mergeInto(w http.ResponseWriter, r *http.Request, folder favori
 	}
 	data.Scanned, data.Raw = scanned, code
 
-	// Drop anything this device's catalogue cannot show before it is written,
-	// rather than storing it and letting the folder's count drift away from what
-	// opening the folder lists.
-	known, err := s.knownSongs(ctx, scanned.IDs)
+	merged, err := s.steps(r).MergeCode(ctx, code, folder.ID)
 	if err != nil {
-		s.fail(w, r, err)
-		return
-	}
-	keep := make([]int, 0, len(scanned.IDs))
-	for _, id := range scanned.IDs {
-		if known[id] {
-			keep = append(keep, id)
-		}
-	}
-
-	added, err := s.favs.AddSongs(ctx, folder.ID, keep)
-	if err != nil {
-		s.logger.Error("merging favorites", "folder", folder.ID, "songs", len(keep), "error", err)
 		data.Err = errorText(langOf(r), err)
 		s.page(w, r, "sync_confirm.html", pageData{Title: langOf(r).T("Received"), Sync: data})
 		return
 	}
-
-	s.logger.Info("merged favorites", "folder", folder.Name,
-		"scanned", len(scanned.IDs), "added", added, "unknown", len(scanned.IDs)-len(keep))
-
 	s.page(w, r, "sync_done.html", pageData{
 		Title: langOf(r).T("Merged"),
-		Sync: syncData{Folder: folder, Result: &mergeResult{
-			Folder:   folder.Name,
-			FolderID: folder.ID,
-			Scanned:  len(scanned.IDs),
-			Added:    added,
-			Already:  len(keep) - added,
-			Unknown:  len(scanned.IDs) - len(keep),
-		}},
+		Sync:  syncData{Folder: folder, Result: &merged},
 	})
 }
 
@@ -252,10 +211,7 @@ func (s *Server) favoritesQR(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Level M rather than L: these are read off a glossy screen at an angle, and
-	// 15% recovery costs a few modules against a much better chance of a scan
-	// succeeding first time.
-	c, err := qr.Encode(data.Code, qr.M)
+	c, err := flows.EncodeQR(data.Code)
 	if err != nil {
 		s.logger.Error("encoding a QR code", "folder", folder.ID, "error", err)
 		http.Error(w, "that folder is too large to show as one code", http.StatusBadRequest)
@@ -289,63 +245,18 @@ func quiet(size int) int { return max(size, 1) + 8 }
 // folderCode encodes a folder, reporting whether the result is beyond what a QR
 // can hold.
 func (s *Server) folderCode(ctx context.Context, lang i18n.Lang, folder favorites.Folder) (syncData, error) {
-	ids, err := s.favs.SongIDs(ctx, folder.ID)
+	code, err := s.stepsIn(lang).FolderCode(ctx, folder)
 	if err != nil {
 		return syncData{}, err
 	}
-
-	data := syncData{Folder: folder}
-	if data.Code, err = qrshare.Encode(qrshare.Folder{Name: folder.Name, IDs: ids}); err != nil {
-		data.Err = errorText(lang, err)
-		return data, nil
-	}
-	// Asked here as well as in the image handler, because a page that links an
-	// image the handler will refuse shows a broken icon and no reason.
-	if _, err := qr.Encode(data.Code, qr.M); err != nil {
-		data.TooDense = true
+	data := syncData{Folder: folder, Code: code.Code, TooDense: code.TooDense}
+	if code.Problem != nil {
+		data.Err = code.Problem.Said
 	}
 	return data, nil
 }
 
 // knownSongs reports which of the ids this device's catalogue carries.
 func (s *Server) knownSongs(ctx context.Context, ids []int) (map[int]bool, error) {
-	found, err := s.lookupSongs(ctx, ids)
-	if err != nil {
-		return nil, err
-	}
-	if found == nil {
-		// No catalogue to check against, so nothing is rejected.
-		out := make(map[int]bool, len(ids))
-		for _, id := range ids {
-			out[id] = true
-		}
-		return out, nil
-	}
-	out := make(map[int]bool, len(found))
-	for id := range found {
-		out[id] = true
-	}
-	return out, nil
-}
-
-// lookupSongs reads a set of ids out of the catalogue, and returns a nil map
-// when there is no catalogue at all — which is not the same as one that carries
-// none of them, and callers have to tell the two apart.
-//
-// In batches, because every id becomes a bound parameter and a whole favorites
-// database can be thousands of them.
-func (s *Server) lookupSongs(ctx context.Context, ids []int) (map[int]catalog.Song, error) {
-	if s.cat() == nil {
-		return nil, nil
-	}
-	out := make(map[int]catalog.Song, len(ids))
-	const batch = 500
-	for start := 0; start < len(ids); start += batch {
-		found, err := s.cat().Songs(ctx, ids[start:min(start+batch, len(ids))])
-		if err != nil {
-			return nil, err
-		}
-		maps.Copy(out, found)
-	}
-	return out, nil
+	return s.stepsIn(i18n.English).KnownSongs(ctx, ids)
 }
