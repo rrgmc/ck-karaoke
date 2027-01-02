@@ -1,28 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!--
-  CK Karaoke icon, on Android's 108-unit adaptive-icon canvas.
-  The same geometry is in internal/cmd/genicon and in the Android vector
-  drawables; change all three together.
--->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="1024" height="1024">
+<!-- Written by internal/cmd/genicon from internal/appicon; do not edit. -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="9 9 90 90" width="1024" height="1024">
   <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="#3730A3"/>
-      <stop offset="1" stop-color="#0D9488"/>
-    </linearGradient>
+    <linearGradient id="ground" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3730A3"/><stop offset="1" stop-color="#221C6B"/></linearGradient>
+    <linearGradient id="outer" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2A6FC4"/><stop offset="1" stop-color="#2B4FC0"/></linearGradient>
+    <linearGradient id="inner" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2DD4BF"/><stop offset="1" stop-color="#0FA89A"/></linearGradient>
+    <linearGradient id="handle" gradientUnits="userSpaceOnUse" x1="-9" x2="9"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#C9D3F5"/></linearGradient>
+    <radialGradient id="head" gradientUnits="userSpaceOnUse" cx="-3.72" cy="-6.2" r="24.8"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.55" stop-color="#F1F4FE"/><stop offset="1" stop-color="#C9D3F5"/></radialGradient>
+    <filter id="ring-shadow" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="0.8" stdDeviation="2.2" flood-color="#07062A" flood-opacity="0.4"/></filter>
+    <filter id="mic-shadow" x="-30%" y="-30%" width="160%" height="160%" color-interpolation-filters="sRGB"><feDropShadow dx="0" dy="1.3" stdDeviation="1.7" flood-color="#07062A" flood-opacity="0.4"/></filter>
   </defs>
-  <rect width="108" height="108" fill="url(#bg)"/>
-  <g fill="none" stroke="#FFFFFF" stroke-width="4" stroke-linecap="round">
-    <!-- Head -->
-    <path d="M44,40 A10,10 0 0 1 64,40 V48 A10,10 0 0 1 44,48 Z" fill="#FFFFFF" stroke="none"/>
-    <!-- Cradle, stem and base -->
-    <path d="M38,48 A16,16 0 0 0 70,48"/>
-    <path d="M54,64 V76"/>
-    <path d="M44,76 H64"/>
-    <!-- Sound waves -->
-    <path d="M73.92,27.29 A26,26 0 0 1 73.92,60.71"/>
-    <path d="M79.28,22.79 A33,33 0 0 1 79.28,65.21"/>
-    <path d="M34.08,27.29 A26,26 0 0 0 34.08,60.71"/>
-    <path d="M28.72,22.79 A33,33 0 0 0 28.72,65.21"/>
+  <rect width="108" height="108" fill="url(#ground)"/>
+  <!-- The sound waves -->
+  <circle cx="64.28" cy="41.74" r="44" fill="url(#outer)" filter="url(#ring-shadow)"/>
+  <circle cx="64.28" cy="41.74" r="28" fill="url(#inner)" filter="url(#ring-shadow)"/>
+  <!-- The microphone -->
+  <g filter="url(#mic-shadow)">
+    <g transform="translate(64.28 41.74) rotate(40)">
+      <circle r="15.5" fill="url(#head)"/>
+      <path d="M-15.44,1.36 L-1.36,15.44 M-15.44,-1.36 L-1.36,-15.44 M-15.02,-3.82 L3.82,15.02 M-15.02,3.82 L3.82,-15.02 M-13.4,-7.8 L7.8,13.4 M-13.4,7.8 L7.8,-13.4 M-10.96,-10.96 L10.96,10.96 M-10.96,10.96 L10.96,-10.96 M-7.8,-13.4 L13.4,7.8 M-7.8,13.4 L13.4,-7.8 M-3.82,-15.02 L15.02,3.82 M-3.82,15.02 L15.02,-3.82 M1.36,-15.44 L15.44,-1.36 M1.36,15.44 L15.44,1.36" fill="none" stroke="#3730A3" stroke-opacity="0.2" stroke-width="1"/>
+      <path d="M-8.78,11 H8.78 L6.18,41.82 A6.2,6.2 0 0 1 -6.18,41.82 Z" fill="url(#handle)"/>
+      <path d="M0,21 H0 A2.6,2.6 0 0 1 2.6,23.6 V26.8 A2.6,2.6 0 0 1 0,29.4 H0 A2.6,2.6 0 0 1 -2.6,26.8 V23.6 A2.6,2.6 0 0 1 0,21 Z" fill="#0FA89A"/>
+      <path d="M-10.8,8.2 H10.8 A2.8,2.8 0 0 1 13.6,11 V11 A2.8,2.8 0 0 1 10.8,13.8 H-10.8 A2.8,2.8 0 0 1 -13.6,11 V11 A2.8,2.8 0 0 1 -10.8,8.2 Z" fill="#3730A3"/>
+    </g>
   </g>
 </svg>
