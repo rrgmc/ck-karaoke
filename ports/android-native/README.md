@@ -90,7 +90,7 @@ is false. A screen shows that, with a button for `CkApplication.connect()`.
 ### The service of CK Karaoke
 
 **The service ends after the session, and never before.** When it has ended, Android may freeze the process. The unit
-then keeps the place of a session that is still open until it gives up on it, after about half a minute.
+then keeps the place of a session that is still open until its own timeout.
 
 - **It never returns `START_STICKY`.** Android would start it again with the app off the screen, where it may not go to
   the foreground.
