@@ -49,7 +49,7 @@ device cannot get a newer system. KM Remote runs on it, and these apps must run 
 | | KM Remote | Here |
 |---|---|---|
 | Core | Rust, with bindings made by UniFFI | Go, which UniFFI does not support. See [The bridge](#the-bridge) |
-| Connection | HTTP. Nothing is open between two requests | CK Karaoke holds a RakNet session, and the unit has five places for them. The app must close it when it leaves the screen |
+| Connection | HTTP. Nothing is open between two requests | CK Karaoke holds a RakNet session. Opening one takes several steps, and the unit has a limited number of places. The app must keep it alive, and close it cleanly |
 | Apps | One | Two, which also send favorites to each other |
 | Demo | None | A simulated unit. Apple's reviewers need it, and the tests use it |
 | Now | Position slider and song length | Position and lyrics, without a length. Song, microphone and echo volumes |
@@ -172,8 +172,18 @@ works only while a song plays.
 | macOS | The session stays while the window is open | The same |
 
 **On Android the service stays, with its notification, its permissions and Google Play's form.** What it
-holds changes: today a server process, and then the session inside the app. These rules of
-`ports/android/README.md` stay as well:
+holds changes: today a server process, and then the session inside the app.
+
+**The reason is RakNet.** A session is a connection with a state, and not a request that can be repeated:
+
+- Opening one means the RakNet connection, then the session frame, then the unit's echo. A command sent
+  before the echo is lost.
+- It stays alive only while the app answers. An app that Android freezes goes silent.
+- Closing it takes about a second, until the unit has been told. Without that the unit keeps the place.
+
+**So the service owns the session, and no screen does.** Screens only show its state and send commands.
+Turning the phone, leaving a screen or closing the activity never touches the connection. These rules
+of `ports/android/README.md` stay as well:
 
 - The type is `connectedDevice`, and the service never returns `START_STICKY`.
 - The ten minutes start when the app leaves the screen. Coming back cancels them.
@@ -280,6 +290,8 @@ command that changes stored state on the unit still needs the owner's yes.
 ### 9. Android: CK Queue Remote
 
 - [ ] The second flavor, the sweep for the queue manager, and milestone 7's screens.
+- [ ] The service, as today. This app speaks HTTP to the queue manager and has no RakNet session, so the
+      owner may still decide to leave the service out here.
 - [ ] Favorites between the two apps, through today's intent and its signature permission.
 
 ### 10. macOS: both apps
@@ -342,7 +354,8 @@ nothing is converted.
 Made on 2027-01-02:
 
 1. **All milestones go to the branch `native-apps`**, and to `master` at the end.
-2. **Android keeps the background service** and its notification.
+2. **Android keeps the background service** and its notification, because a RakNet session is not trivial
+   to open and to keep.
 3. **The web-based iOS and Android projects stay**, to build by hand, as in KaraokeMachine.
 4. **The App Store waits for the native app.** Nothing was sent to Apple yet, and its pictures and
    texts would change.
