@@ -1,4 +1,4 @@
-package webui
+package flows
 
 import (
 	"context"

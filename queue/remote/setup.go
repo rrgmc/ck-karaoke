@@ -8,12 +8,12 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/queue/kmapi/wire"
 	"github.com/rrgmc/ck-karaoke/queue/kmclient"
-	"github.com/rrgmc/ck-karaoke/webui"
 )
 
-var _ webui.Setup = (*Backend)(nil)
+var _ flows.Setup = (*Backend)(nil)
 
 // UseTokenFile keeps the access token in path, one per queue manager by its
 // id, so a code entered once lasts across restarts until the token expires
@@ -49,8 +49,8 @@ func (b *Backend) identify(ctx context.Context) {
 }
 
 // SetupInfo reads what the queue manager says about itself and this app.
-func (b *Backend) SetupInfo(ctx context.Context) webui.SetupInfo {
-	info := webui.SetupInfo{Addr: b.client.Base(), HasCode: b.client.Token() != ""}
+func (b *Backend) SetupInfo(ctx context.Context) flows.SetupInfo {
+	info := flows.SetupInfo{Addr: b.client.Base(), HasCode: b.client.Token() != ""}
 	b.mu.Lock()
 	info.Name = b.name
 	b.mu.Unlock()
@@ -77,7 +77,7 @@ func (b *Backend) EnterCode(ctx context.Context, code string) error {
 	switch {
 	case errors.Is(err, kmclient.ErrUnauthorized),
 		errors.As(err, &e) && e.Status == 404:
-		return fmt.Errorf("%w: %v", webui.ErrWrongCode, err)
+		return fmt.Errorf("%w: %v", flows.ErrWrongCode, err)
 	case err != nil:
 		return wrap(err)
 	}

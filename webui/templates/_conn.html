@@ -8,4 +8,4 @@
 
      An element is always emitted, never nothing — see _queuecount.html for why an
      empty payload is not safe to rely on. */}}
-{{define "_conn.html"}}{{if .}}<span class="conn-dot conn-on" title="{{t "Connected to the karaoke device"}}" aria-label="{{t "Connected"}}"></span>{{else}}<span class="conn-dot conn-off" title="{{t "No connection to the karaoke device"}}" aria-label="{{t "Disconnected"}}"></span>{{end}}{{end}}
+{{define "_conn.html"}}{{with connection .}}<span class="conn-dot {{if .Online}}conn-on{{else}}conn-off{{end}}" title="{{.Hint}}" aria-label="{{.Title}}"></span>{{end}}{{end}}

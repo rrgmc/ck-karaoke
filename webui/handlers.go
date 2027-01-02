@@ -14,6 +14,7 @@ import (
 
 	"github.com/rrgmc/ck-karaoke/catalog"
 	"github.com/rrgmc/ck-karaoke/favorites"
+	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/i18n"
 	"github.com/rrgmc/ck-karaoke/protocol"
 )
@@ -32,7 +33,7 @@ type pageData struct {
 	QueueCount int
 	// OfflineReason explains why the device is unavailable, so the banner can
 	// say "busy" rather than a generic "offline".
-	OfflineReason string
+	OfflineReason flows.Reason
 	Catalogue     catalog.Info
 	// AppName names the build in the window title.
 	AppName string
@@ -376,7 +377,7 @@ type queueEntry struct {
 type bannerData struct {
 	Online     bool
 	DeviceAddr string
-	Reason     string
+	Reason     flows.Reason
 }
 
 func (s *Server) playerData(st *Status) playerData {
@@ -1203,8 +1204,14 @@ func templateFuncs(lang i18n.Lang) template.FuncMap {
 		"star": func(id int, on, oob bool) starData {
 			return starData{ID: id, On: on, OOB: oob}
 		},
-		"banner": func(online bool, addr, reason string) bannerData {
+		"banner": func(online bool, addr string, reason flows.Reason) bannerData {
 			return bannerData{Online: online, DeviceAddr: addr, Reason: reason}
+		},
+		"offline": func(reason flows.Reason, addr string) string {
+			return flows.OfflineText(lang, reason, addr)
+		},
+		"connection": func(online bool) flows.Connection {
+			return flows.ConnectionOf(lang, online, "", nil)
 		},
 		// modes drives the browse toggle. An ordered slice of pairs keeps the
 		// buttons in a fixed order, which a map would not.

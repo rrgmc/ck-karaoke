@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 
 	"github.com/rrgmc/ck-karaoke/catalog"
+	"github.com/rrgmc/ck-karaoke/flows"
 )
 
 // The song list is the device's own song database. It normally comes from the
@@ -87,8 +88,7 @@ func (s *Server) songListNow() songListState {
 	defer s.listMu.Unlock()
 	st := s.listState
 	st.CanImport = s.songListPath != ""
-	_, unit := s.dev.(unitBackend)
-	st.FromQueue = !unit
+	st.FromQueue = flows.DeviceOf(s.dev) == nil
 	st.OffersDemo = s.offersDemo
 	return st
 }
@@ -101,23 +101,8 @@ func (s *Server) setSongListState(change func(*songListState)) {
 	s.publish(eventSongList, "_songlist.html", s.songListNow())
 }
 
-// SongListFetcher writes the backend's song list to path. progress reports
-// the bytes so far and in all; total is 0 while it is unknown, and a fetcher
-// that cannot tell may never call it.
-type SongListFetcher func(ctx context.Context, path string, progress func(have, total int)) error
-
-// unitFetcher downloads the song list over the device session. The device
-// allows one connection at a time, so the download shares the session rather
-// than dialling its own.
-func unitFetcher(dev *Device) SongListFetcher {
-	return func(ctx context.Context, path string, progress func(have, total int)) error {
-		c, err := dev.get()
-		if err != nil {
-			return err
-		}
-		return catalog.Fetch(ctx, c, path, progress)
-	}
-}
+// SongListFetcher writes the backend's song list to a file; see flows.
+type SongListFetcher = flows.SongListFetcher
 
 // FetchSongList fetches the song list, when there is none and nothing is
 // fetching it already, and returns at once. The unit backend calls it itself

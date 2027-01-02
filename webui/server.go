@@ -1,3 +1,7 @@
+// Package webui serves a mobile-friendly UI for a karaoke device.
+//
+// It holds the templates, the routes, the cookies and the event stream. What a
+// button does is in package flows.
 package webui
 
 import (
@@ -16,8 +20,8 @@ import (
 	"time"
 
 	"github.com/rrgmc/ck-karaoke/catalog"
-	"github.com/rrgmc/ck-karaoke/client"
 	"github.com/rrgmc/ck-karaoke/favorites"
+	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/i18n"
 	"github.com/rrgmc/ck-karaoke/updates"
 )
@@ -192,8 +196,8 @@ func New(dev Backend, songs *catalog.DB, favs *favorites.DB, logger *slog.Logger
 	if srv.appName == "" {
 		srv.appName = "CK Karaoke"
 	}
-	if unit, ok := dev.(unitBackend); ok && srv.fetchSongList == nil {
-		srv.fetchSongList = unitFetcher(unit.dev)
+	if unit := flows.DeviceOf(dev); unit != nil && srv.fetchSongList == nil {
+		srv.fetchSongList = flows.UnitSongList(unit)
 	}
 	if songs != nil {
 		srv.songs.Store(songs)
@@ -268,27 +272,14 @@ func (s *Server) watchConnection(dev Backend) {
 		s.publishBanner(online, reason)
 		s.publishConn(online)
 
-		switch {
-		case online:
-			s.notify(toastGood, "Device connected")
-			if _, ok := s.dev.(unitBackend); ok {
-				s.FetchSongList()
-			}
-		case errors.Is(reason, client.ErrBusy):
-			// Worth spelling out: the usual cause is another
-			// remote still holding the single connection slot.
-			s.notify(toastBad, "Device is busy — it allows one connection at a time. Close any other remote.")
-		case errors.Is(reason, ErrAway):
-			s.notify(toastWarn, "The karaoke machine is not connected to the queue manager.")
-		case errors.Is(reason, ErrQueueManager):
-			s.notify(toastWarn, "Queue manager unreachable — retrying")
-		case errors.Is(reason, ErrNoDevice), errors.Is(reason, ErrNoQueueManager):
-			// The banner already says the app is looking; a toast on top
-			// of it on every start with no device nearby is noise.
-		case reason != nil:
-			s.notify(toastWarn, "Device unreachable — retrying")
-		default:
-			s.notify(toastWarn, "Device disconnected — reconnecting")
+		if _, tell := flows.ConnectionNotice(i18n.English, online, reason); tell {
+			s.hub.publish(eventToast, func(lang i18n.Lang) string {
+				said, _ := flows.ConnectionNotice(lang, online, reason)
+				return toastHTML(string(said.Tone), said.Text)
+			})
+		}
+		if online && flows.DeviceOf(s.dev) != nil {
+			s.FetchSongList()
 		}
 	})
 }
@@ -298,45 +289,13 @@ func (s *Server) publishBanner(online bool, reason error) {
 	s.publish(eventBanner, "_banner.html", bannerData{
 		Online:     online,
 		DeviceAddr: s.dev.Addr(),
-		Reason:     offlineReason(reason),
+		Reason:     flows.ReasonOf(reason),
 	})
 }
 
 // publishConn updates the session indicator in the tab bar.
 func (s *Server) publishConn(online bool) {
 	s.publish(eventConn, "_conn.html", online)
-}
-
-// Why the device is unavailable, for the banner to put into words.
-const (
-	reasonBusy         = "busy"
-	reasonUnreachable  = "unreachable"
-	reasonAway         = "away"
-	reasonQueueManager = "queue-manager"
-	reasonSearching    = "searching"
-	// reasonSearchingQueue is reasonSearching for the queue manager.
-	reasonSearchingQueue = "searching-queue"
-)
-
-// offlineReason classifies a dial failure, so the banner can say "busy" rather
-// than a generic "offline".
-func offlineReason(err error) string {
-	switch {
-	case err == nil:
-		return ""
-	case errors.Is(err, client.ErrBusy):
-		return reasonBusy
-	case errors.Is(err, ErrAway):
-		return reasonAway
-	case errors.Is(err, ErrQueueManager):
-		return reasonQueueManager
-	case errors.Is(err, ErrNoDevice):
-		return reasonSearching
-	case errors.Is(err, ErrNoQueueManager):
-		return reasonSearchingQueue
-	default:
-		return reasonUnreachable
-	}
 }
 
 // Handler returns the HTTP routes.
@@ -491,7 +450,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, name string, data 
 	data.Lang = langOf(r)
 	data.Online = s.dev.Online()
 	data.DeviceAddr = s.dev.Addr()
-	data.OfflineReason = offlineReason(s.dev.LastError())
+	data.OfflineReason = flows.ReasonOf(s.dev.LastError())
 	if q := s.dev.Queue(); q != nil {
 		data.QueueCount = q.Total
 	}

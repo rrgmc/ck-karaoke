@@ -1,5 +1,4 @@
-// Package webui serves a mobile-friendly UI for a karaoke device.
-package webui
+package flows
 
 import (
 	"context"

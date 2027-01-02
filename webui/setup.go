@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/rrgmc/ck-karaoke/catalog"
+	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/i18n"
 	"github.com/rrgmc/ck-karaoke/protocol"
 )
@@ -56,14 +57,15 @@ var errNoName = errors.New("the name is empty")
 // settings returns the state the Settings page shows.
 func (s *Server) settings(r *http.Request) settingsData {
 	out := settingsData{LangChoice: recallLang(r), OffersDemo: s.offersDemo}
-	if _, ok := s.dev.(unitBackend); ok {
+	unit := flows.DeviceOf(s.dev)
+	if unit != nil {
 		out.HasDevice = true
 		out.DeviceAddr = s.dev.Addr()
 		out.DeviceOnline = s.dev.Online()
 	}
-	if unit, ok := s.dev.(unitBackend); ok && s.nameFile != "" {
+	if unit != nil && s.nameFile != "" {
 		out.HasName = true
-		out.Name = unit.dev.Identity().Name
+		out.Name = unit.Identity().Name
 	}
 	if db := s.cat(); db != nil {
 		out.Songs, out.HasSongs = db.Info(), true
@@ -102,8 +104,8 @@ func (s *Server) setupPage(w http.ResponseWriter, r *http.Request) {
 // setSessionName changes the name the unit shows beside songs queued from here, keeps
 // it for the next start, and answers with the refreshed name block.
 func (s *Server) setSessionName(w http.ResponseWriter, r *http.Request) {
-	unit, ok := s.dev.(unitBackend)
-	if !ok || s.nameFile == "" {
+	unit := flows.DeviceOf(s.dev)
+	if unit == nil || s.nameFile == "" {
 		http.NotFound(w, r)
 		return
 	}
@@ -128,7 +130,7 @@ func (s *Server) setSessionName(w http.ResponseWriter, r *http.Request) {
 		s.fragment(w, r, "_settings_name.html", data)
 		return
 	}
-	unit.dev.SetName(name)
+	unit.SetName(name)
 	data.Name = name
 	withToast(w, toastGood, lang.T("Name saved. The karaoke machine shows it from the next song you add."))
 	s.fragment(w, r, "_settings_name.html", data)
