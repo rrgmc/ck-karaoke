@@ -366,6 +366,9 @@ internal fun SearchSamples() {
     }
 }
 
+private fun nextLevel(level: Int?, by: Int): Int? =
+    Samples.levels.getOrNull(Samples.levels.indexOf(level) + by) ?: level
+
 /** A card that answers, so that every control can be tried. */
 @Composable
 internal fun LiveNowCard(modifier: Modifier = Modifier) {
@@ -381,9 +384,9 @@ internal fun LiveNowCard(modifier: Modifier = Modifier) {
                 PlayerAction.KeyReset -> mixer.copy(key = 0)
                 is PlayerAction.Tempo -> mixer.copy(tempo = mixer.tempo + action.by)
                 PlayerAction.TempoReset -> mixer.copy(tempo = 0)
-                is PlayerAction.Song -> mixer.copy(song = action.level)
-                is PlayerAction.Mic -> mixer.copy(mic = action.level)
-                is PlayerAction.Echo -> mixer.copy(echo = action.level)
+                is PlayerAction.Song -> mixer.copy(song = nextLevel(mixer.song, action.by))
+                is PlayerAction.Mic -> mixer.copy(mic = nextLevel(mixer.mic, action.by))
+                is PlayerAction.Echo -> mixer.copy(echo = nextLevel(mixer.echo, action.by))
                 else -> mixer
             }
         },

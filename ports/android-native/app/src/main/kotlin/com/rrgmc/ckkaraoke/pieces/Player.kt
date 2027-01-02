@@ -35,10 +35,10 @@ sealed interface PlayerAction {
     data class Tempo(val by: Int) : PlayerAction
     data object TempoReset : PlayerAction
 
-    /** To one of [Mixer.levels]. */
-    data class Song(val level: Int) : PlayerAction
-    data class Mic(val level: Int) : PlayerAction
-    data class Echo(val level: Int) : PlayerAction
+    /** One of the unit's thirteen positions up or down, as 1 or -1. The Go core knows which level that is. */
+    data class Song(val by: Int) : PlayerAction
+    data class Mic(val by: Int) : PlayerAction
+    data class Echo(val by: Int) : PlayerAction
     data object Melody : PlayerAction
 }
 
@@ -57,15 +57,13 @@ data class NowPlaying(
     val lyrics: List<String> = emptyList(),
 )
 
-/** How the song sounds. A level is none when the unit has not told it. */
+/** How the song sounds. A level is from 0 to 100, or none when the unit has not told it. */
 data class Mixer(
     val key: Int,
     val tempo: Int,
     val song: Int?,
     val mic: Int?,
     val echo: Int?,
-    /** The levels that the unit knows, from the lowest to the highest. It takes no other. */
-    val levels: List<Int>,
     /** How far the key and the tempo go. */
     val steps: IntRange,
 )

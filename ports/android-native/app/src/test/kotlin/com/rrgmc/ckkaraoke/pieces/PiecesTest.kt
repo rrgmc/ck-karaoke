@@ -8,8 +8,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PiecesTest {
-    private val levels = listOf(0, 8, 16, 25, 33, 41, 50, 58, 66, 75, 83, 91, 100)
-
     @Test
     fun `a row says what it has and skips what it lacks`() {
         assertEquals("Rua Sem Fim, Banda Maré Alta, #2044", Song("Rua Sem Fim", "Banda Maré Alta", "#2044").spoken)
@@ -25,15 +23,6 @@ class PiecesTest {
         assertEquals(QueueStep.entries.toList(), steps(2, isLast = false))
         assertEquals(listOf(QueueStep.Up, QueueStep.Remove), steps(3, isLast = true))
         assertEquals(listOf(QueueStep.Remove), steps(1, isLast = true))
-    }
-
-    @Test
-    fun `a level has the nearest place, and an unknown one the middle`() {
-        assertEquals(0, placeOf(0, levels))
-        assertEquals(9, placeOf(75, levels))
-        assertEquals(8, placeOf(67, levels))
-        assertEquals(12, placeOf(100, levels))
-        assertEquals(6, placeOf(null, levels))
     }
 
     @Test
