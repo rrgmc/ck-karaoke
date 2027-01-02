@@ -35,7 +35,7 @@ internal/fakeunit/     a small unit on the loopback, for tests
 internal/appicon/      the app icon: geometry, backgrounds and drawing
 internal/cmd/genicon/  renders the icon rasters
 internal/cmd/gennative/ writes the native apps' icons and colors
-ports/apple/           native iOS and macOS apps: generated assets
+ports/apple/           native iOS and macOS apps (SwiftUI), on trial
 ports/android-native/  native Android apps (Kotlin and Compose): the shared pieces so far
 site/                  the project page on GitHub Pages
 docs/                  protocol specification, architecture notes, this file
@@ -78,6 +78,7 @@ The server is unauthenticated. Bind it to a trusted network only.
 | Android | `./ports/android/build.sh [debug\|release\|bundle] [unit\|queue]` | [ports/android/README.md](../ports/android/README.md) |
 | Android, native (no screens yet) | `./ports/android-native/build.sh [debug\|release\|check] [unit\|queue]` | [ports/android-native/README.md](../ports/android-native/README.md) |
 | iOS | `./ports/ios/build.sh` (on a Mac) | [ports/ios/README.md](../ports/ios/README.md) |
+| iOS and macOS, native (on trial) | `./ports/apple/build.sh` (on a Mac) | [ports/apple/README.md](../ports/apple/README.md) |
 | Windows, macOS, Linux | `cd ports/desktop && wails build` | [ports/desktop/README.md](../ports/desktop/README.md) |
 
 The app ports bind the server to `127.0.0.1` only, so nothing else on the
@@ -155,6 +156,7 @@ only what it can break. It produces no downloads.
 | Android app | when the library or `ports/android` changes | yes |
 | Native Android apps, with unit tests and lint | when `ports/android-native` or `i18n/pt_br.go` changes | yes |
 | iOS app, for the simulator | when `ports/ios` changes | yes |
+| Native Apple apps, with the unit tests that need no simulator | when `ports/apple` changes | yes |
 | Desktop app | when `ports/desktop` changes | Linux, Windows and macOS |
 | Queue manager's tray app | when `ports/queue-desktop` changes | Linux, Windows and macOS |
 

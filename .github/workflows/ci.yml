@@ -372,6 +372,35 @@ jobs:
           XCODE="$(xcode-select -p | sed 's#/Contents/Developer##')" \
             ./ports/ios/package.sh "$RUNNER_TEMP/dist"
 
+  # The native apps, unsigned. The go job checks their generated icons and colors.
+  apple:
+    name: Apple native
+    needs: changes
+    if: >-
+      (needs.changes.outputs.main == 'true' && needs.changes.outputs.full == 'true')
+      || contains(fromJSON(needs.changes.outputs.components), 'apple')
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: brew install xcodegen
+      - name: Build the apps for the simulator and macOS
+        run: XCODE="$(xcode-select -p | sed 's#/Contents/Developer##')" ./ports/apple/build.sh
+      # Not on a simulator. Its start took 90 seconds here and left a load of more than 370 on 3 cores, and the
+      # tests did not finish in 20 minutes. Those of the long list need one, and run by hand.
+      - name: Run the unit tests that need no simulator
+        timeout-minutes: 8
+        run: XCODE="$(xcode-select -p | sed 's#/Contents/Developer##')" ./ports/apple/test.sh --mac
+      - name: Keep the logs
+        if: failure() || cancelled()
+        uses: actions/upload-artifact@v7
+        with:
+          name: apple-logs
+          path: |
+            ports/apple/build/*.log
+            ports/apple/build/tests.xcresult
+          retention-days: 7
+
   # Checks the names and content of the fragments in changelog.d/. A pull
   # request without a fragment passes.
   changelog:
@@ -387,7 +416,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always() && needs.changes.result != 'skipped'
-    needs: [changes, go, desktop, queue-desktop, android, android-native, ios, changelog]
+    needs: [changes, go, desktop, queue-desktop, android, android-native, ios, apple, changelog]
     runs-on: ubuntu-latest
     steps:
       - env:

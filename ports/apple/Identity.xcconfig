@@ -1,0 +1,16 @@
+// What the system knows the two apps by. This file is the whole switch from the trial apps to the real ones.
+//
+// The real ones are `com.rrgmc.ckkaraoke`, *CK Karaoke*, and `com.rrgmc.ckqueueremote`, *CK Queue Remote*.
+// Until then the trial apps stand beside the installed ones, and each has data of its own.
+CK_KARAOKE_ID = com.rrgmc.ckkaraoke.native
+CK_KARAOKE_NAME = CK Native
+CK_QUEUE_ID = com.rrgmc.ckqueueremote.native
+CK_QUEUE_NAME = CK Queue Native
+
+// The long list with invented songs, which Release builds have as well. Empty it with the switch.
+CK_TRIAL_CONDITION = CK_TRIAL
+
+// The signing team, in a file that git ignores:
+//     CK_DEVELOPMENT_TEAM = <the ten letters and digits>
+CK_DEVELOPMENT_TEAM =
+#include? "Local.xcconfig"

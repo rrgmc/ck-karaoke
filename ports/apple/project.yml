@@ -1,0 +1,247 @@
+# XcodeGen spec for the native apps: CK Karaoke and CK Queue Remote, each for iOS and for macOS.
+#
+# **Generate the project with `ports/apple/build.sh`**, which passes the version. The `.xcodeproj` and the
+# `Info.plist` files are generated, and git ignores them. Edit this file and never the project in Xcode: the
+# next build discards the change.
+#
+# The IDs and the names of the apps are in `Identity.xcconfig`.
+
+name: CKNative
+
+options:
+  bundleIdPrefix: com.rrgmc
+  developmentLanguage: en
+  deploymentTarget:
+    # Anything newer stands behind `if #available`, with a plain version for these two. The Go core must be
+    # built for the same systems.
+    iOS: "17.0"
+    macOS: "14.0"
+  createIntermediateGroups: true
+
+configFiles:
+  Debug: Identity.xcconfig
+  Release: Identity.xcconfig
+
+settings:
+  base:
+    # From `version/VERSION`, through the build script.
+    MARKETING_VERSION: "${CK_VERSION}"
+    CURRENT_PROJECT_VERSION: "${CK_BUILD}"
+    SWIFT_VERSION: "6.0"
+    TARGETED_DEVICE_FAMILY: "1,2"
+    # The Go core has no Intel slice for the simulator.
+    EXCLUDED_ARCHS[sdk=iphonesimulator*]: x86_64
+    # `Color(.action)` and `Mark(.plus)`: a color or an icon that is in no catalog is then a compile error.
+    ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOLS: true
+    # No `Color.text` or `Image.left`: names this short would collide with SwiftUI's own.
+    ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS: false
+    # The system's own controls then have the app's accent, with no `.tint` on each.
+    ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: action
+
+settingGroups:
+  Signing:
+    CODE_SIGN_STYLE: Automatic
+    # The value of the environment when the project is generated, or else the setting of the same name, which
+    # `Local.xcconfig` gives. It is on each target, because XcodeGen writes an empty one into each app.
+    DEVELOPMENT_TEAM: "${CK_DEVELOPMENT_TEAM}"
+
+# `app` is the folder of the app and the name of its module. `key` is the middle of its names in
+# `Identity.xcconfig`.
+targetTemplates:
+  App:
+    type: application
+    sources:
+      - path: Shared
+      # The accent, the app icon, and the two texts that the system shows.
+      - path: ${app}
+    settings:
+      groups: [Signing]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(CK_${key}_ID)
+        # The same for iOS and macOS, so that one test file serves both.
+        PRODUCT_MODULE_NAME: ${app}
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(CK_TRIAL_CONDITION) CK_APP_${key}
+    # When `ports/native` is there, the library that `core.sh` builds goes here, with what Go links by
+    # itself: CoreFoundation, Security and `-lresolv`.
+  iOSApp:
+    platform: iOS
+    sources:
+      - path: iOS
+    info:
+      path: Generated/${app}-iOS.plist
+      properties:
+        CFBundleDisplayName: $(CK_${key}_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, pt]
+        # The ground of the screens, so the first frame is already light or dark.
+        UILaunchScreen:
+          UIColorName: screen
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        # Without this one the system drops every packet to the local network and says nothing. People read
+        # both texts in the `InfoPlist.strings` of the app's folder.
+        NSLocalNetworkUsageDescription: ${network}
+        NSCameraUsageDescription: Reads a favorites code shown on another device, to copy songs across.
+  MacApp:
+    platform: macOS
+    sources:
+      - path: macOS
+    settings:
+      base:
+        PRODUCT_NAME: $(CK_${key}_NAME)
+        # Ad hoc: it runs on the Mac that built it, and needs no certificate and no team.
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        DEVELOPMENT_TEAM: ""
+    info:
+      path: Generated/${app}-macOS.plist
+      properties:
+        CFBundleDisplayName: $(CK_${key}_NAME)
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [en, pt]
+        LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
+        LSApplicationCategoryType: public.app-category.music
+        NSLocalNetworkUsageDescription: ${network}
+        NSCameraUsageDescription: Reads a favorites code shown on another device, to copy songs across.
+
+targets:
+  CKKaraoke:
+    templates: [App, iOSApp]
+    templateAttributes: &karaoke
+      app: CKKaraoke
+      key: KARAOKE
+      network: Finds your karaoke device on the local network so this app can control it.
+  CKQueueRemote:
+    templates: [App, iOSApp]
+    templateAttributes: &queue
+      app: CKQueueRemote
+      key: QUEUE
+      network: Finds the queue manager on the local network so you can request songs.
+  CKKaraokeMac:
+    templates: [App, MacApp]
+    templateAttributes: *karaoke
+  CKQueueRemoteMac:
+    templates: [App, MacApp]
+    templateAttributes: *queue
+
+  # What the pieces decide, and the long list in a window.
+  UnitTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [UnitTests]
+    dependencies:
+      - target: CKKaraoke
+    settings:
+      groups: [Signing]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(CK_KARAOKE_ID).unittests
+        GENERATE_INFOPLIST_FILE: true
+
+  # The same files for the Mac, without the long list in a window. CI runs these: they need no simulator.
+  MacUnitTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [UnitTests]
+    dependencies:
+      - target: CKKaraokeMac
+    settings:
+      base:
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGN_IDENTITY: "-"
+        PRODUCT_BUNDLE_IDENTIFIER: $(CK_KARAOKE_ID).unittests
+        GENERATE_INFOPLIST_FILE: true
+        # The app's file has the name that people read, and not the one of its target.
+        TEST_HOST: $(BUILT_PRODUCTS_DIR)/$(CK_KARAOKE_NAME).app/Contents/MacOS/$(CK_KARAOKE_NAME)
+
+  # Opens the gallery and takes pictures.
+  UITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: CKKaraoke
+    settings:
+      groups: [Signing]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(CK_KARAOKE_ID).uitests
+        GENERATE_INFOPLIST_FILE: true
+
+  # Measures the long list on a device. It is apart from the other tests, because it needs a Release build.
+  ScrollingTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [ScrollingTests]
+    dependencies:
+      - target: CKKaraoke
+    settings:
+      groups: [Signing]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(CK_KARAOKE_ID).scrollingtests
+        GENERATE_INFOPLIST_FILE: true
+
+# Declared, because `xcodebuild` otherwise invents schemes with no supported platform.
+#
+# `preferredScreenCaptureFormat`: iPadOS 17 cannot record the screen for Xcode 27, and its test runner ends
+# when it is asked to.
+schemes:
+  CKKaraoke:
+    build:
+      targets:
+        CKKaraoke: all
+        UnitTests: [test]
+        UITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [UnitTests, UITests]
+      preferredScreenCaptureFormat: screenshots
+    archive:
+      config: Release
+  CKQueueRemote:
+    build:
+      targets:
+        CKQueueRemote: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  CKKaraokeMac:
+    build:
+      targets:
+        CKKaraokeMac: all
+        MacUnitTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [MacUnitTests]
+    archive:
+      config: Release
+  CKQueueRemoteMac:
+    build:
+      targets:
+        CKQueueRemoteMac: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  Scrolling:
+    build:
+      targets:
+        CKKaraoke: [test]
+        ScrollingTests: [test]
+    test:
+      config: Release
+      targets: [ScrollingTests]
+      preferredScreenCaptureFormat: screenshots

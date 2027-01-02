@@ -58,3 +58,11 @@ CLAUDE.local.md
 
 # Packaged release files from the Taskfile.
 /dist/
+
+# The native Apple apps: the generated project and plists, the build output, and
+# the signing team of whoever builds them.
+/ports/apple/*.xcodeproj/
+/ports/apple/Generated/
+/ports/apple/Frameworks/
+/ports/apple/build/
+/ports/apple/Local.xcconfig

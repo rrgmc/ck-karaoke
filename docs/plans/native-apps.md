@@ -253,8 +253,9 @@ command that changes stored state on the unit still needs the owner's yes.
 
 ### 3. iOS: find the unit and browse
 
-- [ ] The project, the build script, a `task`, and the trial app.
-- [ ] The shared pieces in light and dark, with a gallery.
+- [x] The project, the build script, a `task`, and the trial app.
+- [x] The shared pieces in light and dark, with a gallery. CI runs the unit tests on macOS. Those of the long
+      list need a simulator and run by hand: `ports/apple/test.sh` on an iPhone and on an iPad.
 - [ ] First start: local network permission, the search, an address typed by hand, the download with
       its progress, the import of a file, and the demo.
 - [ ] Songs and artists: search, language, A–Z, endless scrolling, and the place in the list.
