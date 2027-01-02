@@ -7,7 +7,7 @@ import Foundation
 /// |---|---|
 /// | `-address <address>` | looks for the machine there. **Without it the app searches the network** |
 /// | `-folder <name>` | keeps its data in a folder of that name among the caches, and not where it always is |
-/// | `-songs <file>` | opens the app over that song list: a path, or a file in the data folder. The app then has a folder that starts empty, unless `-folder` names one, and the address of this device, where nothing answers |
+/// | `-songs <file>` | opens the app over that song list: a path, a file in the data folder, or `demo` for the demo's songs as a list that stays. The app then has a folder that starts empty, unless `-folder` names one, and the address of this device, where nothing answers |
 /// | `-songs-row <row>` | opens that song list at that row |
 /// | `-long-list <songs>` | opens a list of that many invented songs, such as 11000, in a Release build too |
 /// | `-long-list-page <songs>` | reads that many songs at a time, and not all at once |
@@ -34,9 +34,7 @@ import Foundation
         #endif
         #if CK_TRIAL
         if longList != nil || coreCheck != nil { return nil }
-        let songs = value(after: "-songs").map { name in
-            name.hasPrefix("/") ? URL(filePath: name) : DataFolder.standard.appending(path: name)
-        }
+        let songs = value(after: "-songs")
         let address = value(after: "-address") ?? (songs == nil ? "" : nowhere)
         let folder = value(after: "-folder").map { URL.cachesDirectory.appending(path: "trial-\($0)") }
         let row = number("songs-row") ?? 0
@@ -48,7 +46,7 @@ import Foundation
             if folder == nil { try? FileManager.default.removeItem(at: home) }
             let session = try await open(folder: home, address: address)
             if try await !session.songList().ready {
-                _ = try await session.importSongs(path: songs.path(percentEncoded: false))
+                try await session.take(songs)
                 // In every language, and not in the one that a new installation begins with.
                 try await session.keepPlace(request: BrowseRequest(mode: .songs), row: row)
             }
@@ -101,3 +99,21 @@ import Foundation
     static let isUnitTest = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
     #endif
 }
+
+#if CK_TRIAL
+extension Session {
+    /// Takes the song list that `-songs` names.
+    fileprivate func take(_ name: String) async throws {
+        guard name == "demo" else {
+            let file = name.hasPrefix("/") ? URL(filePath: name) : DataFolder.standard.appending(path: name)
+            _ = try await importSongs(path: file.path(percentEncoded: false))
+            return
+        }
+        try await startDemo()
+        let copy = try await SongListFile.copied(URL(filePath: songListFile()))
+        defer { try? FileManager.default.removeItem(at: copy) }
+        try await stopDemo()
+        _ = try await importSongs(path: copy.path(percentEncoded: false))
+    }
+}
+#endif

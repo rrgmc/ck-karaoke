@@ -133,7 +133,9 @@ final class AppModel {
             }
         case .now(let now): control.now = now
         case .queue(let queue): control.queue = queue
-        case .notice(let said): say(said)
+        case .notice(let said):
+            // The first start shows the connection in its place.
+            if songList?.ready != false { say(said) }
         // No screen shows these.
         case .mySongs, .evening, .access, .updateNotice, .unknown: break
         }
