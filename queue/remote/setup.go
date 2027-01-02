@@ -43,7 +43,10 @@ func (b *Backend) identify(ctx context.Context) {
 	if path == "" {
 		return
 	}
-	if token := readTokens(path)[d.ID]; token != "" && b.client.Token() == "" {
+	b.files.Lock()
+	token := readTokens(path)[d.ID]
+	b.files.Unlock()
+	if token != "" && b.client.Token() == "" {
 		b.client.SetToken(token)
 	}
 }
@@ -108,6 +111,8 @@ func (b *Backend) saveToken() error {
 	if path == "" || id == "" {
 		return nil
 	}
+	b.files.Lock()
+	defer b.files.Unlock()
 	tokens := readTokens(path)
 	if t := b.client.Token(); t != "" {
 		tokens[id] = t

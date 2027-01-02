@@ -300,8 +300,8 @@ command that changes stored state on the unit still needs the owner's yes.
 - [ ] Everything in milestones 3 to 6, with the back gesture, edge-to-edge drawing and TalkBack.
 - [x] The service with its notification, and the one model that the screens will use. The place is free after the
       time limit, after *Stop* and after swiping the app away, on an emulator with the unit of the tests.
-- [ ] After the ten minutes, after *Stop* and after swiping the app away, check on the real unit that its place is
-      free.
+- [x] The same on a phone with the real unit. After *Stop*, after swiping the app away and after the ten minutes,
+      the last ones locked and off the charger, the session closed before the service ended. It held until then.
 - [ ] **On a phone and the tablet emulator**, with the release build.
 
 ### 9. Android: CK Queue Remote

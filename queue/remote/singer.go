@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -41,19 +42,30 @@ func (b *Backend) UseSingerFile(path string) {
 	b.singerFile = path
 }
 
-func (b *Backend) loadSingers() singerFile {
+// loadedSingers returns what the singer file holds. It reads the file once: what
+// this phone holds stays true when the file cannot be written. Call it with
+// files held.
+func (b *Backend) loadedSingers() *singerFile {
+	if b.singers != nil {
+		return b.singers
+	}
 	b.mu.Lock()
 	path := b.singerFile
 	b.mu.Unlock()
-	f := singerFile{Seats: map[string]seat{}}
+	f := &singerFile{}
 	if path != "" {
-		if raw, err := os.ReadFile(path); err == nil {
-			_ = json.Unmarshal(raw, &f)
+		raw, err := os.ReadFile(path)
+		if err == nil {
+			err = json.Unmarshal(raw, f)
+		}
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			b.log.Warn("cannot read the singer", "file", path, "error", err)
 		}
 	}
 	if f.Seats == nil {
 		f.Seats = map[string]seat{}
 	}
+	b.singers = f
 	if f.Device == "" {
 		var buf [8]byte
 		_, _ = rand.Read(buf[:])
@@ -63,7 +75,27 @@ func (b *Backend) loadSingers() singerFile {
 	return f
 }
 
-func (b *Backend) saveSingers(f singerFile) {
+// keptSeat returns the name of this install, and its seat at the queue manager
+// with that id.
+func (b *Backend) keptSeat(id string) (device string, s seat, ok bool) {
+	b.files.Lock()
+	defer b.files.Unlock()
+	f := b.loadedSingers()
+	s, ok = f.Seats[id]
+	return f.Device, s, ok
+}
+
+// keepSeat keeps the seat at the queue manager with that id.
+func (b *Backend) keepSeat(id string, s seat) {
+	b.files.Lock()
+	defer b.files.Unlock()
+	f := b.loadedSingers()
+	f.Seats[id] = s
+	b.saveSingers(f)
+}
+
+// saveSingers writes the singer file. Call it with files held.
+func (b *Backend) saveSingers(f *singerFile) {
 	b.mu.Lock()
 	path := b.singerFile
 	b.mu.Unlock()
@@ -106,8 +138,8 @@ func (b *Backend) mySeat(ctx context.Context, create bool, name string) (seat, *
 	if err != nil {
 		return seat{}, nil, wrap(err)
 	}
-	f := b.loadSingers()
-	if s, ok := f.Seats[id]; ok && s.Evening == singers.Evening {
+	device, s, ok := b.keptSeat(id)
+	if ok && s.Evening == singers.Evening {
 		for i := range singers.Singers {
 			if singers.Singers[i].ID == s.Singer {
 				return s, &singers.Singers[i], nil
@@ -117,13 +149,12 @@ func (b *Backend) mySeat(ctx context.Context, create bool, name string) (seat, *
 	if !create {
 		return seat{}, nil, nil
 	}
-	issued, err := b.client.RegisterSinger(ctx, f.Device, name)
+	issued, err := b.client.RegisterSinger(ctx, device, name)
 	if err != nil {
 		return seat{}, nil, wrap(err)
 	}
-	s := seat{Evening: issued.Evening, Singer: issued.Singer.ID, Token: issued.Token}
-	f.Seats[id] = s
-	b.saveSingers(f)
+	s = seat{Evening: issued.Evening, Singer: issued.Singer.ID, Token: issued.Token}
+	b.keepSeat(id, s)
 	return s, &issued.Singer, nil
 }
 

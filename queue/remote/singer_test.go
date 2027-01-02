@@ -3,7 +3,9 @@ package remote_test
 import (
 	"context"
 	"log/slog"
+	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -69,6 +71,65 @@ func TestAPhoneRequestsAsItsOwnSinger(t *testing.T) {
 	require.NoError(t, me.Err)
 	assert.Equal(t, "Ana", me.Name)
 	assert.Len(t, me.Requests, 2)
+}
+
+// A screen asks for the phone's songs while the guest types a name. The first
+// reading of the file must not write over the seat.
+func TestReadingWhileTheSingerIsNamedLosesNoSeat(t *testing.T) {
+	for round := range 40 {
+		srv := kmapitest.New(t, kmapi.Request, "")
+		path := filepath.Join(t.TempDir(), "singer.json")
+		b := startSinger(t, srv.URL, path)
+
+		var readers sync.WaitGroup
+		stop := make(chan struct{})
+		for range 4 {
+			readers.Go(func() {
+				for {
+					select {
+					case <-stop:
+						return
+					default:
+						b.Me(t.Context())
+					}
+				}
+			})
+		}
+		named := b.SetName(t.Context(), "Ana")
+		requested := b.SongAction(t.Context(), "request", "3656")
+		close(stop)
+		readers.Wait()
+		require.NoError(t, named)
+		require.NoError(t, requested)
+
+		me := b.Me(t.Context())
+		require.NoError(t, me.Err)
+		require.Equal(t, "Ana", me.Name, "round %d", round)
+		require.Len(t, me.Requests, 1, "round %d", round)
+		again := startSinger(t, srv.URL, path)
+		require.Equal(t, "Ana", again.Me(t.Context()).Name, "round %d, after a restart", round)
+	}
+}
+
+// A file that cannot be written, or that is damaged, costs the seat at the next
+// start, and nothing before.
+func TestASingerFileThatCannotBeUsed(t *testing.T) {
+	// A folder can neither be read nor replaced as a file.
+	folder := filepath.Join(t.TempDir(), "singer.json")
+	require.NoError(t, os.MkdirAll(filepath.Join(folder, "inside"), 0o700))
+	damaged := filepath.Join(t.TempDir(), "singer.json")
+	require.NoError(t, os.WriteFile(damaged, []byte("{"), 0o600))
+
+	for _, path := range []string{folder, damaged} {
+		srv := kmapitest.New(t, kmapi.Request, "")
+		b := startSinger(t, srv.URL, path)
+		require.NoError(t, b.SetName(t.Context(), "Ana"))
+		require.NoError(t, b.SongAction(t.Context(), "request", "3656"))
+		me := b.Me(t.Context())
+		require.NoError(t, me.Err)
+		assert.Equal(t, "Ana", me.Name)
+		assert.Len(t, me.Requests, 1)
+	}
 }
 
 func TestANewEveningStartsANewSinger(t *testing.T) {
