@@ -91,6 +91,21 @@ final class Leaving {
 #if os(iOS)
 import UIKit
 
+extension Leaving {
+    /// The one of an app, which also closes the connection when the person ends the app. **The observer keeps it**:
+    /// the system takes the screens down before it says that the app ends.
+    fileprivate static func ofTheSystem(_ app: AppModel) -> Leaving {
+        let leaving = Leaving(app, grace: .system)
+        NotificationCenter.default.addObserver(
+            forName: UIApplication.willTerminateNotification, object: nil, queue: nil
+        ) { _ in
+            // The system tells it on the main thread.
+            MainActor.assumeIsolated { leaving.end() }
+        }
+        return leaving
+    }
+}
+
 extension Leaving.Grace {
     /// About 30 seconds, for an app that asks.
     static var system: Self {
@@ -139,17 +154,13 @@ private struct ClosesTheConnection: ViewModifier {
                 if now == .background { leave() } else if before == .background { comeBack() }
             }
             #if os(iOS)
-            .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
-                (leaving ?? Leaving(app, grace: .system)).end()
-            }
+            .onAppear { if leaving == nil { leaving = .ofTheSystem(app) } }
             #endif
     }
 
     private func leave() {
         #if os(iOS)
-        let leaving = leaving ?? Leaving(app, grace: .system)
-        self.leaving = leaving
-        leaving.leave()
+        leaving?.leave()
         #else
         app.leave()
         Task { await app.finishLeaving() }
