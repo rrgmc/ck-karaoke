@@ -4,8 +4,6 @@ import SwiftUI
 struct RootView: View {
     @Bindable var app: AppModel
 
-    @Environment(\.scenePhase) private var scene
-
     var body: some View {
         VStack(spacing: 0) {
             if app.phase == .open, app.app.demo { DemoBanner() }
@@ -17,14 +15,7 @@ struct RootView: View {
         .environment(app)
         .environment(\.words, app.words)
         .task { await app.open() }
-        .onChange(of: scene) { before, now in
-            // Not on `inactive`, which also comes with a look at the notifications.
-            if now == .background {
-                leave()
-            } else if before == .background {
-                app.comeBack()
-            }
-        }
+        .closesTheConnection(of: app)
     }
 
     @ViewBuilder private var content: some View {
@@ -49,44 +40,7 @@ struct RootView: View {
             }
         }
     }
-
-    private func leave() {
-        #if os(iOS)
-        // The system gives an app that says so a few seconds more.
-        let work = BackgroundWork()
-        app.leave()
-        Task {
-            await app.finishLeaving()
-            work.end()
-        }
-        #else
-        app.leave()
-        Task { await app.finishLeaving() }
-        #endif
-    }
 }
-
-#if os(iOS)
-import UIKit
-
-/// Work that goes on for a moment after the app left the screen.
-@MainActor private final class BackgroundWork {
-    private var id = UIBackgroundTaskIdentifier.invalid
-
-    init() {
-        id = UIApplication.shared.beginBackgroundTask { [weak self] in
-            // The system calls this on the main thread, and ends an app that does not answer.
-            MainActor.assumeIsolated { self?.end() }
-        }
-    }
-
-    func end() {
-        guard id != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(id)
-        id = .invalid
-    }
-}
-#endif
 
 /// The tabs of a phone and of a narrow window.
 private struct Tabs: View {
