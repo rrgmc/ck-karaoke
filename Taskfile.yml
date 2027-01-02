@@ -98,7 +98,7 @@ tasks:
   # Native apps
 
   native:generate:
-    desc: Write the native apps' icons, colors and app icons from their sources
+    desc: Write the native apps' icons, colors, and types and methods of the Go core from their sources
     cmds:
       - go run ./internal/cmd/gennative
 
@@ -121,6 +121,12 @@ tasks:
     cmds:
       - ./ports/apple/build.sh --no-app
       - ./ports/apple/test.sh {{.CLI_ARGS}}
+
+  apple:core:
+    desc: Build the Go core for the native Apple apps, or with -- --test test it from Swift on this Mac
+    platforms: [darwin]
+    cmds:
+      - ./ports/apple/core.sh {{.CLI_ARGS}}
 
   apple:gallery:
     desc: Save pictures of the native apps' shared pieces in dist/apple-gallery

@@ -3,6 +3,7 @@
 # links. build.sh calls it.
 #
 #   ports/apple/core.sh [sim] [device] [mac]     # all three without an argument
+#   ports/apple/core.sh --test                   # builds for the Mac, and runs the Swift tests there
 #
 # Each slice is built again only when its sources changed. A slice that is there and up to date stays in the
 # framework when another one is asked for.
@@ -11,6 +12,10 @@ cd "$(dirname "$0")"
 
 XCODE="${XCODE:-/Applications/Xcode.app}"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-$XCODE/Contents/Developer}"
+if [ "${1:-}" = --test ]; then
+    "./$(basename "$0")" mac
+    exec xcrun swift test --package-path Core
+fi
 [ $# -gt 0 ] || set -- sim device mac
 for slice in "$@"; do
     [[ " sim device mac " == *" $slice "* ]] || { echo "unknown slice: $slice" >&2; exit 2; }

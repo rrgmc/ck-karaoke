@@ -13,6 +13,7 @@ The plan is in [docs/plans/native-apps.md](../../docs/plans/native-apps.md).
 |---|---|
 | `project.yml` | the Xcode project, which [XcodeGen](https://github.com/yonaskolb/XcodeGen) writes; edit this file and never the project |
 | `Identity.xcconfig` | the names and IDs of the apps, and the signing team |
+| `core.sh`, `Core` | the Go core: its build, and the Swift package `CKCore` that the screens call |
 | `Shared/App` | which app this is, its data folder, its launch arguments and its words |
 | `Shared/Pieces` | the shared pieces: buttons, rows, filters, banners, the player, the sidebar |
 | `Shared/Lists` | the long list, its saved place, and the trial list with invented songs |
@@ -32,18 +33,21 @@ text. Only the texts that the system shows are in `.strings` files.
 
 ## Building
 
-It needs Xcode with the iOS platform, and XcodeGen (`brew install xcodegen`).
+It needs Go, Xcode with the iOS platform, and XcodeGen (`brew install xcodegen`).
 
 ```bash
 ports/apple/build.sh               # both apps, for the simulator and this Mac
 ports/apple/build.sh --device      # ...and for a device, unsigned
 ports/apple/build.sh --no-app      # the Xcode project alone
+ports/apple/core.sh --test         # the tests of the Go core from Swift, on this Mac
 ports/apple/test.sh                # the unit tests, on a simulator
 ports/apple/test.sh --all          # and the test that opens every page of the gallery
 ```
 
-Everything that they make is in `ports/apple/build`, `ports/apple/Generated` and
-`ports/apple/CKNative.xcodeproj`, which git ignores. The version comes from
+Everything that they make is in `ports/apple/build`, `ports/apple/Generated`,
+`ports/apple/Core/Frameworks` and `ports/apple/CKNative.xcodeproj`, which git
+ignores. After a change in Go, run `build.sh` or `core.sh` before building in
+Xcode. The version comes from
 `version/VERSION`. `XCODE` names another Xcode than `/Applications/Xcode.app`.
 
 ### Signing
@@ -55,6 +59,22 @@ Xcode:
 ```
 CK_DEVELOPMENT_TEAM = <your team ID>
 ```
+
+## The Go core
+
+`import CKCore` gives the screens a `Session`: an `async` method for each step,
+and `updates` with what changed. [ports/native/README.md](../native/README.md)
+has an example and the rules. The files in `Core/Sources/CKCore/Generated` are
+written by `task native:generate`.
+
+To run the core on a device, start a trial app with one of these arguments.
+Release builds have them too, as long as the apps are trial apps.
+
+| Argument | Effect |
+|---|---|
+| `-core-check` | searches the network for the unit, shows each step with its time, and then the songs |
+| `-core-check demo` | does the same in the demo, without the network |
+| `-core-songs <file>` | shows the songs of that song list file in the app's data folder, or of the `demo` |
 
 ## The gallery
 
@@ -105,6 +125,10 @@ To measure it, connect a device, unlock it, and run:
 ```bash
 ports/apple/scrolling.sh <device ID>
 ```
+
+With `CK_SONGS=song.db` before it, the last test reads the song list that the app
+has downloaded, through the Go core. Without it, that test takes the demo, whose
+list is too short to measure.
 
 It installs a Release build, swipes, and prints the frame rate and the hitches,
 which are the frames that came too late.
