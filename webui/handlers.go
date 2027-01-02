@@ -2,7 +2,6 @@ package webui
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"html/template"
 	"net/http"
@@ -15,7 +14,6 @@ import (
 	"github.com/rrgmc/ck-karaoke/favorites"
 	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/i18n"
-	"github.com/rrgmc/ck-karaoke/protocol"
 )
 
 // pageData is what every full page template receives.
@@ -69,27 +67,7 @@ type pageData struct {
 }
 
 // playerData drives the Now tab and the SSE fragment.
-type playerData struct {
-	Online   bool
-	HasSong  bool
-	Title    string
-	Artist   string
-	SongID   string
-	Position string
-	Next     string
-	Key      int
-	Tempo    int
-	Volume   int
-	Mic      int
-	Echo     int
-	Lyrics   []string
-	Caps     Capabilities
-	// FavID is SongID as a number, for the favorites star; zero when the song
-	// has no usable id, and then the star is left out.
-	FavID int
-	// Fav reports whether the song is filed in any favorites folder.
-	Fav bool
-}
+type playerData = flows.Now
 
 // Browse modes.
 const (
@@ -285,41 +263,10 @@ type bannerData struct {
 	Reason     flows.Reason
 }
 
-func (s *Server) playerData(st *Status) playerData {
-	d := playerData{Online: s.dev.Online(), Caps: s.dev.Capabilities()}
-	if st == nil {
-		return d
-	}
-	d.Title, d.Artist, d.SongID = st.Title, "", st.SongID
-	d.Next = st.Next
-	d.Position = formatDuration(st.Position)
-	d.Key, d.Tempo, d.Volume, d.Mic, d.Echo = st.Key, st.Tempo, st.Volume, st.Mic, st.Echo
-	d.Lyrics = st.Lyrics
-	d.HasSong = st.Title != ""
-
-	// The status carries the song name but not the artist, so fill it in from
-	// the catalogue.
-	if id, err := strconv.Atoi(st.SongID); err == nil && id > 0 {
-		d.FavID = id
-		d.Fav = s.isFavorite(context.Background(), id)
-	}
-	if s.cat() != nil && st.SongID != "" {
-		if id, err := strconv.Atoi(st.SongID); err == nil {
-			if song, err := s.cat().Song(context.Background(), id); err == nil {
-				d.Artist = song.Artist
-				if d.Title == "" {
-					d.Title = song.Title
-				}
-			}
-		}
-	}
-	return d
-}
-
 func (s *Server) now(w http.ResponseWriter, r *http.Request) {
 	s.page(w, r, "now.html", pageData{
 		Title:  langOf(r).T("Now Playing"),
-		Player: s.playerData(s.dev.Status()),
+		Player: s.steps(r).Now(r.Context()),
 	})
 }
 
@@ -330,7 +277,7 @@ func (s *Server) playerFragment(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/now", http.StatusSeeOther)
 		return
 	}
-	s.fragment(w, r, "_player.html", s.playerData(s.dev.Status()))
+	s.fragment(w, r, "_player.html", s.steps(r).Now(r.Context()))
 }
 
 // isHTMX reports whether the request came from htmx rather than the address bar.
@@ -724,27 +671,13 @@ func deviceCtx() (context.Context, context.CancelFunc) {
 // control handles the transport and audio buttons. Every action returns the
 // refreshed player fragment so the UI reflects the device, not a guess.
 func (s *Server) control(w http.ResponseWriter, r *http.Request) {
-	action := r.PathValue("action")
-	amount := atoiDefault(r.FormValue("v"), 0)
-
-	ctx, cancel := deviceCtx()
-	defer cancel()
-
-	err := s.dev.Control(ctx, action, amount, atoiDefault(r.FormValue("mic"), 1))
-	// A missing echo is not a failure the user should see: returning an error
-	// here left the button looking dead, because htmx does not swap on a non-2xx
-	// response. Only a genuinely broken connection is worth reporting.
-	if err != nil && !errors.Is(err, ErrNotAcknowledged) {
+	now, err := s.steps(r).Control(r.Context(), r.PathValue("action"),
+		atoiDefault(r.FormValue("v"), 0), atoiDefault(r.FormValue("mic"), 1))
+	if err != nil {
 		s.fail(w, r, err)
 		return
 	}
-	if err != nil {
-		s.logger.Debug("no echo for control command", "action", action, "error", err)
-	}
-
-	// Give the device a moment to report the new state before re-rendering.
-	time.Sleep(150 * time.Millisecond)
-	s.fragment(w, r, "_player.html", s.playerData(s.dev.Status()))
+	s.fragment(w, r, "_player.html", now)
 }
 
 // songAction queues or plays a song.
@@ -868,28 +801,16 @@ func templateFuncs(lang i18n.Lang) template.FuncMap {
 		},
 		"stepper": func(label, action string, value, lo, hi int, reset string) stepperData {
 			// Key and tempo take a delta, so the buttons always carry ±1
-			// regardless of where the control currently sits. They are still
-			// disabled at the ends so a press cannot run past the range.
-			up, down := 1, -1
-			if value >= hi {
-				up = 0
-			}
-			if value <= lo {
-				down = 0
-			}
+			// regardless of where the control currently sits.
+			down, up := flows.ShiftMoves(value, lo, hi)
 			return stepperData{
 				Label: label, Action: action, Reset: reset, Value: value,
 				Up: up, Down: down,
 			}
 		},
 		"slider": func(label, action string, value int, mic string) sliderData {
-			// Volumes are absolute and quantised, so each button carries the
-			// level one grid position away from what the device reports.
-			return sliderData{
-				Label: label, Action: action, Mic: mic, Value: value,
-				Up:   protocol.VolumeNudge(value, +1),
-				Down: protocol.VolumeNudge(value, -1),
-			}
+			down, up := flows.VolumeMoves(value)
+			return sliderData{Label: label, Action: action, Mic: mic, Value: value, Up: up, Down: down}
 		},
 		"add": func(a, b int) int { return a + b },
 		"signed": func(n int) string {
@@ -899,11 +820,6 @@ func templateFuncs(lang i18n.Lang) template.FuncMap {
 			return strconv.Itoa(n)
 		},
 	}
-}
-
-func formatDuration(d time.Duration) string {
-	d = d.Round(time.Second)
-	return fmt.Sprintf("%d:%02d", int(d.Minutes()), int(d.Seconds())%60)
 }
 
 func atoiDefault(s string, def int) int {

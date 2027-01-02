@@ -6,6 +6,7 @@ import (
 	"errors"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -242,4 +243,57 @@ func (c checksContext) EntryAction(ctx context.Context, action, entryID string) 
 		return err
 	}
 	return c.Machine.EntryAction(ctx, action, entryID)
+}
+
+func TestNowNamesTheArtistAndTheStar(t *testing.T) {
+	f, m := steps(t)
+	now := f.Now(t.Context())
+	assert.True(t, now.Online)
+	assert.True(t, now.HasSong)
+	assert.Equal(t, "Captain Teaspoon", now.Artist)
+	assert.Equal(t, 90001, now.FavID)
+	assert.Equal(t, "0:00", now.Position)
+	assert.Len(t, now.Lyrics, 2)
+
+	now, err := f.Control(t.Context(), "stop", 0, 1)
+	require.NoError(t, err)
+	assert.False(t, now.HasSong)
+	assert.NotEmpty(t, now.Next)
+
+	got := f.DescribeNow(t.Context(), &flows.Status{SongID: tenth, Position: 65400 * time.Millisecond})
+	assert.Equal(t, "STUCK BETWEEN FLOORS", got.Title)
+	assert.Equal(t, "1:05", got.Position)
+	assert.Equal(t, 65, got.Seconds)
+	assert.Equal(t, []string{}, f.DescribeNow(t.Context(), nil).Lyrics)
+
+	f.Backend = failing{Machine: m, err: flows.ErrNotAcknowledged}
+	_, err = f.Control(t.Context(), "pause", 0, 1)
+	assert.NoError(t, err, "a missing echo is not a failure")
+	f.Backend = failing{Machine: m, err: flows.ErrOffline}
+	_, err = f.Control(t.Context(), "pause", 0, 1)
+	assert.Equal(t, flows.CodeOffline, codeOf(t, err))
+}
+
+func TestNudgeMovesOneStep(t *testing.T) {
+	f, m := steps(t)
+	before := f.Now(t.Context())
+	now, err := f.Nudge(t.Context(), "key", 1, 1)
+	require.NoError(t, err)
+	assert.Equal(t, 1, now.Key)
+	now, err = f.Nudge(t.Context(), "tempo", -1, 1)
+	require.NoError(t, err)
+	assert.Equal(t, -1, now.Tempo)
+	now, err = f.Nudge(t.Context(), "volume", 1, 1)
+	require.NoError(t, err)
+	assert.Greater(t, now.Volume, before.Volume)
+	now, err = f.Nudge(t.Context(), "reverb", -1, 1)
+	require.NoError(t, err)
+	assert.Less(t, now.Echo, before.Echo)
+
+	require.NoError(t, m.Control(t.Context(), "key", flows.MaxShift, 1))
+	now, err = f.Nudge(t.Context(), "key", 1, 1)
+	require.NoError(t, err)
+	assert.Equal(t, flows.MaxShift, now.Key)
+	_, err = f.Nudge(t.Context(), "bass", 1, 1)
+	assert.Error(t, err)
 }

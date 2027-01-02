@@ -241,7 +241,7 @@ func (s *Server) AllowFolderDelete() bool { return s.allowFolderDelete }
 // wires it to the backend's status callback.
 //
 // Nothing is rendered when nobody is subscribed. The device pushes state about
-// every 1.5s and this is not a cheap callback — playerData looks the song up in
+// every 1.5s and this is not a cheap callback — DescribeNow looks the song up in
 // SQLite and the template is executed in full — so a server with no page open
 // was doing that forty times a minute for no reader. The cost of being wrong is
 // only that a page opening in the next 1.5s misses one replay from hub.latest,
@@ -254,7 +254,7 @@ func (s *Server) PublishStatus(st *Status) {
 	if s.hub.count() == 0 {
 		return
 	}
-	s.publish(eventPlayer, "_player.html", s.playerData(st))
+	s.publish(eventPlayer, "_player.html", s.stepsIn(i18n.English).DescribeNow(context.Background(), st))
 }
 
 // watchConnection wires the backend's up/down transitions to notifications, so
