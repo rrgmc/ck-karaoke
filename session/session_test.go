@@ -510,8 +510,13 @@ func TestTheQueueApp(t *testing.T) {
 	assert.Error(t, err)
 	_, err = s.EnterCode(t.Context(), kmapitest.HostCode)
 	require.NoError(t, err)
-	until(t, s, func(u session.Update) bool { return u.Kind == session.KindApp && u.App.HasHost })
-	until(t, s, func(u session.Update) bool { return u.Kind == session.KindEvening })
+	// The two arrive in either order.
+	host, evening := false, false
+	until(t, s, func(u session.Update) bool {
+		host = host || u.Kind == session.KindApp && u.App.HasHost
+		evening = evening || u.Kind == session.KindEvening
+		return host && evening
+	})
 	require.NoError(t, s.HostAction(t.Context(), "close", "", ""))
 	until(t, s, func(u session.Update) bool { return u.Kind == session.KindEvening && !u.Evening.Accepting })
 
