@@ -130,6 +130,16 @@ tasks:
       - ./ports/android/build.sh debug unit
       - adb install -r ports/android/app/build/outputs/apk/unit/debug/app-unit-debug.apk
 
+  android:native:
+    desc: Build the debug APKs of the native Android apps
+    cmds:
+      - ./ports/android-native/build.sh
+
+  android:native:check:
+    desc: Build the native Android apps, and run their unit tests and lint, as CI does
+    cmds:
+      - ./ports/android-native/build.sh check
+
   # iOS (macOS only)
 
   ios:
@@ -168,4 +178,5 @@ tasks:
   clean:
     desc: Remove build outputs
     cmds:
+      - rm -rf ports/android-native/app/build ports/android-native/build
       - rm -rf {{.DIST}} bin ports/desktop/build/bin ports/android/app/build ports/android/build ports/ios/build ports/ios/Frameworks
