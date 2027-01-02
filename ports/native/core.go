@@ -1,3 +1,12 @@
+// Command native is the app without a screen as a C library, for the native apps
+// on iOS, macOS and Android. It is package session behind four functions, with
+// JSON as the message format.
+//
+// include/ckcore.h is the C API, and README.md describes the messages. Swift
+// and Kotlin never see either: internal/cmd/gennative writes their types and
+// methods, and the table of steps here, from the Go types.
+//
+// Nothing calls from Go into Swift or Kotlin. CKNext waits instead.
 package main
 
 import (
@@ -16,6 +25,9 @@ import (
 	"github.com/rrgmc/ck-karaoke/i18n"
 	"github.com/rrgmc/ck-karaoke/session"
 )
+
+// main is never called: an app calls the functions of capi.go.
+func main() {}
 
 // answer is what every function returns. Error is set when it failed, and Value
 // when it has a result.

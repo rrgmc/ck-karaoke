@@ -1,12 +1,3 @@
-// Command native is the app without a screen as a C library, for the native apps
-// on iOS, macOS and Android. It is package session behind four functions, with
-// JSON as the message format.
-//
-// include/ckcore.h is the C API, and README.md describes the messages. Swift
-// and Kotlin never see either: internal/cmd/gennative writes their types and
-// methods, and the table of steps here, from the Go types.
-//
-// Nothing calls from Go into Swift or Kotlin. CKNext waits instead.
 package main
 
 // #include <stdlib.h>
@@ -14,8 +5,6 @@ package main
 import "C"
 
 import "unsafe"
-
-func main() {}
 
 // text copies a string on entry. The caller may free its own as soon as the
 // function returns.
