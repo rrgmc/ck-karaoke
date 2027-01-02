@@ -52,6 +52,14 @@ const (
 	CodeCodeEmpty        Code = "code-empty"
 	CodeBadAddress       Code = "bad-address"
 	CodeClosed           Code = "closed"
+
+	// These come from package ports/native, which Swift and Kotlin call.
+	// CodeBadInput and CodeUnknownStep are faults of the app, and CodeInternal is
+	// one inside a step. CodeCanceled ends a wait that the app gave up.
+	CodeBadInput    Code = "bad-input"
+	CodeUnknownStep Code = "unknown-step"
+	CodeInternal    Code = "internal"
+	CodeCanceled    Code = "canceled"
 )
 
 // Error is a failure as an app gets it: a code to act on and the sentence to

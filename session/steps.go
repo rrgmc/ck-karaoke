@@ -208,8 +208,8 @@ func (s *Session) SongListFile(ctx context.Context) (string, error) {
 }
 
 // Browse reads one part of a list.
-func (s *Session) Browse(ctx context.Context, r flows.BrowseRequest) (flows.Browse, error) {
-	return step(ctx, s, func(c *call) (flows.Browse, error) { return c.Flows.Browse(c.ctx, r) })
+func (s *Session) Browse(ctx context.Context, request flows.BrowseRequest) (flows.Browse, error) {
+	return step(ctx, s, func(c *call) (flows.Browse, error) { return c.Flows.Browse(c.ctx, request) })
 }
 
 // Place is where the song list was left, or its start.
@@ -225,10 +225,10 @@ func (s *Session) Place(ctx context.Context) (Place, error) {
 // KeepPlace keeps where the song list is, for Place. Call it when the list goes
 // out of sight, or its filters change. row is the first row on the screen. The
 // demo's place ends with the app.
-func (s *Session) KeepPlace(ctx context.Context, r flows.BrowseRequest, row int) error {
+func (s *Session) KeepPlace(ctx context.Context, request flows.BrowseRequest, row int) error {
 	return act(ctx, s, func(c *call) error {
 		c.side.mu.Lock()
-		place := c.side.place.kept(r, row, time.Now())
+		place := c.side.place.kept(request, row, time.Now())
 		c.side.place = place
 		c.side.mu.Unlock()
 		if c.side != s.real {
@@ -238,10 +238,26 @@ func (s *Session) KeepPlace(ctx context.Context, r flows.BrowseRequest, row int)
 	})
 }
 
-// SongAction runs one of a song's buttons; see flows.Flows.SongAction.
-func (s *Session) SongAction(ctx context.Context, action, songID string) (flows.SongDone, error) {
+// SongAction is one of a song's buttons.
+type SongAction string
+
+const (
+	// SongReserve puts the song at the end of the queue, and SongReserveTop at
+	// its start. SongPlay plays it at once, and SongRemove takes it out of the
+	// queue.
+	SongReserve    SongAction = "reserve"
+	SongReserveTop SongAction = "reserve-top"
+	SongPlay       SongAction = "play"
+	SongRemove     SongAction = "remove"
+	// SongRequest asks the queue manager for the song, for this phone's singer.
+	SongRequest SongAction = "request"
+)
+
+// SongAction runs one of a song's buttons. A machine that did not confirm the
+// command is no error: the answer says so.
+func (s *Session) SongAction(ctx context.Context, action SongAction, songID string) (flows.SongDone, error) {
 	return step(ctx, s, func(c *call) (flows.SongDone, error) {
-		out, err := c.Flows.SongAction(c.ctx, action, songID)
+		out, err := c.Flows.SongAction(c.ctx, string(action), songID)
 		c.side.refreshQueue()
 		c.side.ask()
 		return out, err
@@ -257,10 +273,20 @@ func (s *Session) Queue(ctx context.Context) (flows.QueueList, error) {
 	})
 }
 
-// EntryAction moves or removes a queue entry; see flows.Flows.EntryAction.
-func (s *Session) EntryAction(ctx context.Context, action, entryID string) (flows.QueueList, error) {
+// EntryAction is one of a queue entry's buttons.
+type EntryAction string
+
+const (
+	EntryUp     EntryAction = "up"
+	EntryDown   EntryAction = "down"
+	EntryRemove EntryAction = "remove"
+)
+
+// EntryAction moves a queue entry by one place, or removes it, and answers with
+// the queue. A move on a unit takes seconds, and works only while a song plays.
+func (s *Session) EntryAction(ctx context.Context, action EntryAction, entryID string) (flows.QueueList, error) {
 	return step(ctx, s, func(c *call) (flows.QueueList, error) {
-		err := c.Flows.EntryAction(c.ctx, action, entryID)
+		err := c.Flows.EntryAction(c.ctx, string(action), entryID)
 		c.side.mark(KindQueue)
 		c.side.ask()
 		if err != nil {
@@ -275,24 +301,59 @@ func (s *Session) Now(ctx context.Context) (flows.Now, error) {
 	return step(ctx, s, func(c *call) (flows.Now, error) { return c.Flows.Now(c.ctx), nil })
 }
 
-// Control runs a transport or mixer action; see flows.Flows.Control. Presses
-// run one after the other.
-func (s *Session) Control(ctx context.Context, action string, amount, mic int) (flows.Now, error) {
+// Control is a transport or mixer action.
+type Control string
+
+const (
+	ControlPause  Control = "pause"
+	ControlStop   Control = "stop"
+	ControlNext   Control = "next"
+	ControlSkip   Control = "skip"
+	ControlRepeat Control = "repeat"
+	ControlMelody Control = "melody"
+	// The key and the tempo move by the amount.
+	ControlKey        Control = "key"
+	ControlTempo      Control = "tempo"
+	ControlResetKey   Control = "reset-key"
+	ControlResetTempo Control = "reset-tempo"
+	// The volumes are set to the amount. ControlReverb is the echo.
+	ControlVolume Control = "volume"
+	ControlMic    Control = "mic"
+	ControlReverb Control = "reverb"
+)
+
+// Control runs a transport or mixer action, and answers with the new state. Only
+// the key, the tempo and the volumes use amount, and only the microphone's volume
+// uses mic, which is 1 or 2. Presses run one after the other.
+func (s *Session) Control(ctx context.Context, action Control, amount, mic int) (flows.Now, error) {
 	return step(ctx, s, func(c *call) (flows.Now, error) {
 		c.side.pressing.Lock()
 		defer c.side.pressing.Unlock()
 		defer c.side.mark(KindNow)
-		return c.Flows.Control(c.ctx, action, amount, mic)
+		return c.Flows.Control(c.ctx, string(action), amount, mic)
 	})
 }
 
-// Nudge moves one mixer control by one step; see flows.Flows.Nudge.
-func (s *Session) Nudge(ctx context.Context, control string, direction, mic int) (flows.Now, error) {
+// Mixer is a mixer control with steps.
+type Mixer string
+
+const (
+	MixerKey    Mixer = "key"
+	MixerTempo  Mixer = "tempo"
+	MixerVolume Mixer = "volume"
+	MixerMic    Mixer = "mic"
+	// MixerReverb is the echo.
+	MixerReverb Mixer = "reverb"
+)
+
+// Nudge moves one mixer control by one step, up for a direction above zero and
+// down otherwise. At the end of its range it stays there.
+func (s *Session) Nudge(ctx context.Context, control Mixer, direction, mic int) (flows.Now, error) {
 	return step(ctx, s, func(c *call) (flows.Now, error) {
 		c.side.pressing.Lock()
 		defer c.side.pressing.Unlock()
 		defer c.side.mark(KindNow)
-		return c.Flows.Nudge(c.ctx, control, direction, mic)
+		return c.Flows.Nudge(c.ctx, string(control), direction, mic)
 	})
 }
 
@@ -458,17 +519,17 @@ type Received struct {
 
 // Receive reads what the other app on this phone sent. Nothing is added yet.
 // It leaves the demo first, because the songs are for the real favorites.
-func (s *Session) Receive(ctx context.Context, t flows.Transfer) (Received, error) {
+func (s *Session) Receive(ctx context.Context, transfer flows.Transfer) (Received, error) {
 	if err := s.StopDemo(ctx); err != nil {
 		return Received{}, err
 	}
 	return step(ctx, s, func(c *call) (Received, error) {
-		switch t.Kind {
+		switch transfer.Kind {
 		case flows.TransferFolder:
-			read, err := c.Flows.ReadCode(c.ctx, t.Data)
+			read, err := c.Flows.ReadCode(c.ctx, transfer.Data)
 			return Received{Folder: &read}, err
 		case flows.TransferBackup:
-			read, err := c.Flows.ReadBackup(t.Data)
+			read, err := c.Flows.ReadBackup(transfer.Data)
 			return Received{Backup: &read}, err
 		}
 		return Received{}, flows.ErrNothingIncoming
@@ -522,11 +583,31 @@ func (s *Session) Evening(ctx context.Context) (flows.Evening, error) {
 	return step(ctx, s, func(c *call) (flows.Evening, error) { return c.Flows.Evening(c.ctx) })
 }
 
-// HostAction runs one of the host's actions; see flows.Host.
-func (s *Session) HostAction(ctx context.Context, action, id, value string) error {
+// HostAction is one of the host's actions.
+type HostAction string
+
+const (
+	// These answer a waiting request, by its id.
+	HostAccept     HostAction = "accept"
+	HostAcceptNext HostAction = "accept-next"
+	HostDecline    HostAction = "decline"
+	// HostOpen and HostClose are for requests from phones.
+	HostOpen  HostAction = "open"
+	HostClose HostAction = "close"
+	// HostAddSinger adds a singer without a phone, whose name is the value.
+	// HostRemoveSinger takes one out, by the id.
+	HostAddSinger    HostAction = "add-singer"
+	HostRemoveSinger HostAction = "remove-singer"
+	// HostReset starts a new evening.
+	HostReset HostAction = "reset"
+)
+
+// HostAction runs one of the host's actions. An action that needs no id or no
+// value ignores it.
+func (s *Session) HostAction(ctx context.Context, action HostAction, id, value string) error {
 	return act(ctx, s, func(c *call) error {
 		defer c.side.ask()
-		return c.Flows.HostAction(c.ctx, action, id, value)
+		return c.Flows.HostAction(c.ctx, string(action), id, value)
 	})
 }
 
