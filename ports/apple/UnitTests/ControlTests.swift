@@ -106,6 +106,20 @@ final class ControlTests: XCTestCase {
         XCTAssertEqual(ids(control), "d")
     }
 
+    func testAPressThatDidNotBeginLeavesTheQueueFree() async {
+        let control = control()
+        let entry = control.queue.entries[1]
+        let answer = Later<Bool>()
+        let before = control.entries.run("up", on: entry.entryID) { _ = await answer.wait(); return nil }
+        XCTAssertNil(control.change(.up, entry, removed: "") { true }, "its row still works")
+        answer.give(true)
+        await before?.value
+        let move = control.change(.up, entry, removed: "") { true }
+        XCTAssertNotNil(move)
+        await move?.value
+        XCTAssertEqual(ids(control), "bac")
+    }
+
     func testAMoveThatFailedShowsWhatTheUnitHas() async {
         let control = control()
         await control.change(.down, control.queue.entries[0], removed: "") {

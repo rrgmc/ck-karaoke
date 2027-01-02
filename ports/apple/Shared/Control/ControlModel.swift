@@ -55,7 +55,7 @@ final class ControlModel {
     ) -> Task<Void, Never>? {
         guard !isChanging else { return nil }
         isChanging = true
-        return entries.run(action.rawValue, on: entry.entryID) { [self] in
+        let press = entries.run(action.rawValue, on: entry.entryID) { [self] in
             defer { isChanging = false }
             if action == .remove {
                 return await work() ? RowBadge.Answer(text: removed, level: .plain) : nil
@@ -66,6 +66,9 @@ final class ControlModel {
             if await work() { done(by: action == .up ? -1 : 1) } else { release() }
             return nil
         }
+        // The row still works on the press before, so this one did not begin.
+        if press == nil { isChanging = false }
+        return press
     }
 
     private func hear(_ queue: QueueList) {
