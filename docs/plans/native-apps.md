@@ -265,9 +265,9 @@ command that changes stored state on the unit still needs the owner's yes.
 
 ### 4. iOS: control
 
-- [ ] `+`, *play next* and *play now*, with the answer on the row.
-- [ ] Now, with the lyrics, and the queue.
-- [ ] The session closes in the background and comes back without a tap.
+- [x] `+`, *play next* and *play now*, with the answer on the row.
+- [x] Now, with the lyrics, and the queue.
+- [x] The session closes in the background and comes back without a tap.
 - [ ] **On the iPad and an iPhone:** an evening beside the current app.
 
 ### 5. iOS: favorites
