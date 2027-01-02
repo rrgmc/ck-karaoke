@@ -1,5 +1,6 @@
 // Command gennative writes the files that the native apps take from the Go
-// code: their icons, their colors and their app icons.
+// code: their icons, their colors, their app icons, and the types and methods
+// that they call the Go core with.
 //
 //	go run ./internal/cmd/gennative           # write them
 //	go run ./internal/cmd/gennative -check    # fail when a committed file is out of date
@@ -92,6 +93,15 @@ func generate(root string) (fileSet, error) {
 	if err := addAppIcons(files); err != nil {
 		return nil, err
 	}
+	api, err := readAPI(root)
+	if err != nil {
+		return nil, err
+	}
+	if err := addSteps(files, api); err != nil {
+		return nil, err
+	}
+	addSwift(files, api)
+	addKotlin(files, api)
 	return files, nil
 }
 

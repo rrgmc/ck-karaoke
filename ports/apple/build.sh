@@ -5,12 +5,12 @@
 #   ports/apple/build.sh --device         # ...and the device, unsigned
 #   ports/apple/build.sh --sim-only       # the simulator alone; --device-only and --mac-only likewise
 #   ports/apple/build.sh --release        # release builds
-#   ports/apple/build.sh --no-app         # stop at the project
+#   ports/apple/build.sh --no-app         # stop at the Go core and the project
 #
 # Nothing here signs with a certificate. Xcode signs when somebody presses Run on a device, with the team in
 # Local.xcconfig or in the environment variable CK_DEVELOPMENT_TEAM; see README.md.
 #
-# It needs Xcode with the iOS platform, and `brew install xcodegen`.
+# It needs Go, Xcode with the iOS platform, and `brew install xcodegen`.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -40,8 +40,9 @@ fi
 XCODEGEN="${XCODEGEN:-$(command -v xcodegen || true)}"
 : "${XCODEGEN:?no xcodegen found; run brew install xcodegen, or set XCODEGEN}"
 
-# The Go core goes here: a script core.sh that builds ports/native for the slices above, for iOS 17.0 and macOS
-# 14.0, into $PORT/Frameworks. project.yml says where the apps link it.
+# Before the project, which cannot be opened without it. It is the longer part, and does nothing when no Go code
+# changed.
+"$PORT/core.sh" "${slices[@]}"
 
 echo "generating the Xcode project"
 # The build number is the Android version code, as in ports/ios.

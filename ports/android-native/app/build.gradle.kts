@@ -1,4 +1,5 @@
 import java.util.Properties
+import javax.inject.Inject
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
@@ -28,6 +29,43 @@ fun signing(name: String): String? =
     (System.getenv(name) ?: findProperty(name) as String? ?: localProperties.getProperty(name))
         ?.takeIf { it.isNotEmpty() }
 val releaseKeystore = signing("CK_KEYSTORE_FILE")
+
+/**
+ * Builds the Go core as `libckcore.so`. **The script decides whether there is anything to do**, because only the go
+ * command knows which files the library is made of.
+ */
+abstract class BuildCore @Inject constructor(private val processes: ExecOperations) : DefaultTask() {
+    @get:OutputDirectory abstract val folder: DirectoryProperty
+    @get:Internal abstract val script: RegularFileProperty
+    @get:Internal abstract val ndk: DirectoryProperty
+    @get:Input abstract val tags: Property<String>
+
+    init {
+        outputs.upToDateWhen { false }
+    }
+
+    @TaskAction
+    fun build() {
+        val library = folder.get().file("arm64-v8a/libckcore.so").asFile
+        processes.exec {
+            environment("ANDROID_NDK_HOME", ndk.get().asFile.path)
+            commandLine(script.get().asFile.path, "android", library.path, tags.get())
+        }
+    }
+}
+
+// `-Pstore` is for an app store, which updates the app by itself. The core then has no check for updates.
+val isForStore = hasProperty("store")
+
+val buildCore = tasks.register<BuildCore>("buildCore") {
+    script = rootDir.resolve("../native/build.sh")
+    tags = if (isForStore) "store" else ""
+}
+
+androidComponents {
+    buildCore.configure { ndk = sdkComponents.ndkDirectory }
+    onVariants { it.sources.jniLibs?.addGeneratedSourceDirectory(buildCore, BuildCore::folder) }
+}
 
 android {
     namespace = "com.rrgmc.ckkaraoke"
@@ -121,6 +159,7 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.compose.material3)
     implementation(libs.coroutines.android)
+    implementation(variantOf(libs.jna) { artifactType("aar") })
 
     // The gallery and the previews.
     debugImplementation(libs.compose.tooling)

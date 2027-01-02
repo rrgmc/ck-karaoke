@@ -34,7 +34,8 @@ assets/icon/           icon source
 internal/fakeunit/     a small unit on the loopback, for tests
 internal/appicon/      the app icon: geometry, backgrounds and drawing
 internal/cmd/genicon/  renders the icon rasters
-internal/cmd/gennative/ writes the native apps' icons and colors
+internal/cmd/gennative/ writes the native apps' icons, colors, and types and methods of the Go core
+ports/native/          the Go core behind a C API, for the native apps
 ports/apple/           native iOS and macOS apps (SwiftUI), on trial
 ports/android-native/  native Android apps (Kotlin and Compose): the shared pieces so far
 site/                  the project page on GitHub Pages
@@ -114,6 +115,26 @@ go run ./internal/cmd/genicon
 go run ./internal/cmd/gennative
 ```
 
+### The Go core of the native apps
+
+The native apps call the package `session` through `ports/native`, a C library
+with JSON messages. `internal/cmd/gennative` reads the Go source and writes the
+Swift and Kotlin types and methods, and the table of steps of `ports/native`.
+After a change of an exported method or type of `session` or `flows`, run
+`task native:generate` and commit what it wrote. [ports/native/README.md](../ports/native/README.md)
+says how a step is added and what the messages look like.
+
+Each app's build script builds the library first, and skips it while no Go code
+changed:
+
+| For | Script | Result |
+|---|---|---|
+| iOS, its simulator and macOS | `ports/apple/core.sh` | `ports/apple/Core/Frameworks/CKCoreC.xcframework` |
+| Android on arm64, with memory pages of 16 KB | the Gradle task `buildCore` | `libckcore.so` in the APK |
+
+`ports/apple/core.sh --test` runs the Swift tests of the library on the Mac. The
+Kotlin ones need a device or an emulator: `ports/android-native/device.sh test`.
+
 ### Icons and colors of the native apps
 
 `internal/cmd/gennative` writes the icons, the colors and the app icons of the
@@ -154,9 +175,9 @@ only what it can break. It produces no downloads.
 |---|---|---|
 | Go tests | on Linux; on Windows or macOS too when a file only that system compiles changes | Linux, Windows and macOS |
 | Android app | when the library or `ports/android` changes | yes |
-| Native Android apps, with unit tests and lint | when `ports/android-native` or `i18n/pt_br.go` changes | yes |
+| Native Android apps with the Go core, unit tests and lint | when `ports/android-native` or `i18n/pt_br.go` changes | yes |
 | iOS app, for the simulator | when `ports/ios` changes | yes |
-| Native Apple apps, with the unit tests that need no simulator | when `ports/apple` changes | yes |
+| Native Apple apps with the Go core, its Swift tests, and the unit tests that need no simulator | when `ports/apple` changes | yes |
 | Desktop app | when `ports/desktop` changes | Linux, Windows and macOS |
 | Queue manager's tray app | when `ports/queue-desktop` changes | Linux, Windows and macOS |
 

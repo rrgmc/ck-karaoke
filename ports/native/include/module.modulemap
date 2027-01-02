@@ -1,0 +1,4 @@
+module CKCoreC {
+    header "ckcore.h"
+    export *
+}

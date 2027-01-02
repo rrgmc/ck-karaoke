@@ -249,7 +249,8 @@ func TestSuspendAndResume(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), wait)
 	defer cancel()
-	require.NoError(t, s.Suspend(ctx))
+	s.Suspend()
+	require.NoError(t, s.WaitSuspended(ctx))
 	require.Eventually(t, func() bool { return unit.Sessions() == 0 }, time.Second, tick)
 	connection, err := s.Connection(t.Context())
 	require.NoError(t, err)
@@ -528,7 +529,8 @@ func TestTheQueueApp(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), wait)
 	defer cancel()
-	require.NoError(t, s.Suspend(ctx))
+	s.Suspend()
+	require.NoError(t, s.WaitSuspended(ctx))
 	s.Resume()
 	require.Eventually(t, func() bool {
 		c, err := s.Connection(t.Context())
@@ -550,7 +552,7 @@ func TestManyThreadsAtOnce(t *testing.T) {
 		func(ctx context.Context) { _ = s.StartDemo(ctx); _ = s.StopDemo(ctx) },
 		func(ctx context.Context) { _, _ = s.ToggleFavorite(ctx, 1, 90002) },
 		func(ctx context.Context) { _ = s.SetLanguage("pt-BR"); _ = s.SetLanguage("") },
-		func(ctx context.Context) { _ = s.Suspend(ctx); s.Resume() },
+		func(ctx context.Context) { s.Suspend(); _ = s.WaitSuspended(ctx); s.Resume() },
 		func(context.Context) { s.TellAll(); s.ScreenOpened() },
 		func(ctx context.Context) { _, _ = s.Next(ctx) },
 	} {

@@ -70,11 +70,12 @@ jobs:
         apple: ports/apple
         android-native: ports/android-native
       # The tray app's macOS icon is made from the desktop app's. The Go job
-      # compares what internal/cmd/gennative wrote for the native apps. A test of
-      # the native Android apps looks for their words in the Portuguese table.
+      # compares what internal/cmd/gennative wrote for the native apps: icons,
+      # colors, and the types and methods of the Go core. A test of the native
+      # Android apps looks for their words in the Portuguese table.
       groups: |
         tray-icon: ports/desktop/build/appicon.png
-        native-assets: ports/apple/*.xcassets/* ports/android-native/app/src/*/res/* ports/android-native/app/src/*/theme/Palette*.kt
+        native-assets: ports/apple/*.xcassets/* ports/android-native/app/src/*/res/* ports/android-native/app/src/*/theme/Palette*.kt ports/apple/Core/Sources/CKCore/Generated/* ports/android-native/app/src/*/core/Records.kt ports/android-native/app/src/*/core/Steps.kt
         native-words: i18n/pt_br.go
       # Library code that only some platforms compile. A pull request that
       # changes it also runs them.
@@ -310,8 +311,9 @@ jobs:
           gradle-version: "8.14.3"
       - run: ./ports/android/build.sh
 
-  # Both native apps, as debug and release builds, with their unit tests and lint.
-  # The tests that need a device run by hand.
+  # Both native apps with the Go core, as debug and release builds, with their unit
+  # tests and lint. The tests that need a device run by hand. A pull request that
+  # changes only the library does not run it.
   android-native:
     name: Android native
     needs: changes
@@ -326,6 +328,9 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
       - uses: gradle/actions/setup-gradle@v6
       - name: Install the NDK and the Android platform
         run: |
@@ -372,7 +377,8 @@ jobs:
           XCODE="$(xcode-select -p | sed 's#/Contents/Developer##')" \
             ./ports/ios/package.sh "$RUNNER_TEMP/dist"
 
-  # The native apps, unsigned. The go job checks their generated icons and colors.
+  # The native apps with the Go core, unsigned. The go job checks their generated
+  # files. A pull request that changes only the library does not run it.
   apple:
     name: Apple native
     needs: changes
@@ -380,12 +386,17 @@ jobs:
       (needs.changes.outputs.main == 'true' && needs.changes.outputs.full == 'true')
       || contains(fromJSON(needs.changes.outputs.components), 'apple')
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
       - run: brew install xcodegen
       - name: Build the apps for the simulator and macOS
         run: XCODE="$(xcode-select -p | sed 's#/Contents/Developer##')" ./ports/apple/build.sh
+      - name: Test the Go core from Swift
+        run: XCODE="$(xcode-select -p | sed 's#/Contents/Developer##')" ./ports/apple/core.sh --test
       # Not on a simulator. Its start took 90 seconds here and left a load of more than 370 on 3 cores, and the
       # tests did not finish in 20 minutes. Those of the long list need one, and run by hand.
       - name: Run the unit tests that need no simulator

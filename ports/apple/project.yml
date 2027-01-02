@@ -45,11 +45,18 @@ settingGroups:
     # `Local.xcconfig` gives. It is on each target, because XcodeGen writes an empty one into each app.
     DEVELOPMENT_TEAM: "${CK_DEVELOPMENT_TEAM}"
 
+# The Go core, which `core.sh` builds before Xcode can open it.
+packages:
+  CKCore:
+    path: Core
+
 # `app` is the folder of the app and the name of its module. `key` is the middle of its names in
 # `Identity.xcconfig`.
 targetTemplates:
   App:
     type: application
+    dependencies:
+      - package: CKCore
     sources:
       - path: Shared
       # The accent, the app icon, and the two texts that the system shows.
@@ -62,8 +69,6 @@ targetTemplates:
         PRODUCT_MODULE_NAME: ${app}
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(CK_TRIAL_CONDITION) CK_APP_${key}
-    # When `ports/native` is there, the library that `core.sh` builds goes here, with what Go links by
-    # itself: CoreFoundation, Security and `-lresolv`.
   iOSApp:
     platform: iOS
     sources:

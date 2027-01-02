@@ -4,6 +4,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <!-- The Go core: the karaoke unit or the queue manager, and the networks and name servers, which only Android
+         can tell it. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!-- No backup by Android. It copies the databases while they are open, and the song list is larger than it
          takes. The favorites have a backup file of their own. Lint asks for the rules of Android 11 and earlier
          too, where `allowBackup` is enough.

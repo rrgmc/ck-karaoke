@@ -60,6 +60,9 @@ type Options struct {
 	DNS         []string `json:"dns"`
 	// AllowFolderDelete lets the app delete a folder with its songs.
 	AllowFolderDelete bool `json:"allow_folder_delete"`
+	// Verbose logs more, and with addresses in it. It is for a developer. Package
+	// ports/native makes the Logger by it.
+	Verbose bool `json:"verbose"`
 
 	// TimeZone is the name of the device's time zone, and TimeZoneOffset its
 	// seconds east of UTC, for a phone, where Go finds neither. They are set for
@@ -248,18 +251,22 @@ func (s *Session) Close() error {
 }
 
 // Suspend closes the connection to the machine, for an app that leaves the
-// screen. It returns when the machine has been told, or when ctx ends. A phone
-// may freeze the app after that, and the unit keeps no place for it.
-func (s *Session) Suspend(ctx context.Context) error {
-	return act(ctx, s, func(c *call) error {
-		s.pausing.Lock()
-		s.mu.Lock()
-		s.paused = true
-		s.mu.Unlock()
-		s.real.app.beginSuspend()
-		s.pausing.Unlock()
-		return s.real.app.waitSuspended(c.ctx)
-	})
+// screen. It returns at once. WaitSuspended says when the phone may freeze the
+// app. Resume undoes it, also while the connection still closes.
+func (s *Session) Suspend() {
+	s.pausing.Lock()
+	defer s.pausing.Unlock()
+	s.mu.Lock()
+	s.paused = true
+	s.mu.Unlock()
+	s.real.app.beginSuspend()
+}
+
+// WaitSuspended waits, after Suspend, until the machine has been told. A phone
+// may freeze the app after that, and the unit keeps no place for it. It takes
+// about a second, and three when the unit does not answer.
+func (s *Session) WaitSuspended(ctx context.Context) error {
+	return act(ctx, s, func(c *call) error { return s.real.app.waitSuspended(c.ctx) })
 }
 
 // Resume connects again after Suspend. It returns at once.

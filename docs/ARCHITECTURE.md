@@ -218,8 +218,12 @@ comes from discovery.
   row two hours. The buttons *play next* and *play now* are hidden at each start,
   so nobody cuts ahead by mistake. A damaged file is set aside and the app starts
   without it.
-- **`Suspend` and `Close` wait** until the unit has been told; see
-  [Closing cleanly](#closing-cleanly).
+- **`Suspend` returns at once, and `WaitSuspended` and `Close` wait** until the
+  unit has been told; see [Closing cleanly](#closing-cleanly). A `Resume` after a
+  `Suspend` therefore always wins, whatever thread each runs on.
+- **Swift and Kotlin call the steps through `ports/native`**, with types and
+  methods that `internal/cmd/gennative` writes from the Go source. See
+  [its README](../ports/native/README.md).
 - **The demo is a second machine in the same session.** `StartDemo` and
   `StopDemo` switch which one the steps and the updates are about.
 - **The queue manager is asked again** for the access level, this phone's songs
@@ -304,7 +308,7 @@ unit holding a connection slot. Three things keep that from happening:
   sends from a timer about a second after `Close` returns.
 - `server.Run` and `session.Session.Close` wait for `flows.Device.Run` to return
   before returning themselves. Cancelling the context only starts the close.
-  `Session.Suspend` waits in the same way, so that the phone may freeze the app
+  `Session.WaitSuspended` waits in the same way, so that the phone may freeze the app
   after it.
 - `cmd/ck-karaoke-server` ignores `SIGPIPE`. Android stops the server with
   `Process.destroy()`, which sends SIGTERM and immediately closes the server's

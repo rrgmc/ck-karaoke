@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="gallery" translatable="false">CK Gallery</string>
+    <string name="core_check" translatable="false">CK Core check</string>
 </resources>
