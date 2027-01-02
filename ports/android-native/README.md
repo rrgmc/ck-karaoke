@@ -28,8 +28,9 @@ task android:native:check                 # both kinds of both apps, the unit te
 ./ports/android-native/build.sh release unit
 ```
 
-It needs Go, and the Android SDK with its Android 37 platform and the NDK that `ndkVersion` names. The Gradle wrapper brings Gradle. Every version is in
-`gradle/libs.versions.toml` and `app/build.gradle.kts`. The version of the apps comes from `version/VERSION`.
+It needs Go, and the Android SDK with its Android 37 platform and the NDK that `ndkVersion` names. The Gradle wrapper
+brings Gradle. Every version is in `gradle/libs.versions.toml` and `app/build.gradle.kts`. The version of the apps
+comes from `version/VERSION`.
 
 A release is signed with the key that `CK_KEYSTORE_FILE` names, with the same settings as
 [`ports/android`](../android/README.md), and with the debug key when nothing names one. The settings
