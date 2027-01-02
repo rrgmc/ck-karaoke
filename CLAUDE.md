@@ -6,8 +6,10 @@ Guidance for Claude Code when working in this repository.
 
 CK Karaoke: a remote control for compatible karaoke units (Videoke VSK, CooKara,
 RafKara) over RakNet. A reusable Go library, one web UI, and native wrappers for
-Android, iOS and the desktop. The same code also builds CK Queue Remote, the
-guest app for the CK Queue Manager (`-backend queue`). Read [docs/BUILDING.md](docs/BUILDING.md) for the layout,
+Android, iOS and the desktop. Native screens over the same library are being
+built; see [docs/plans/native-apps.md](docs/plans/native-apps.md). The same code
+also builds CK Queue Remote, the guest app for the CK Queue Manager
+(`-backend queue`). Read [docs/BUILDING.md](docs/BUILDING.md) for the layout,
 [docs/PROTOCOL.md](docs/PROTOCOL.md) for the wire format and
 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the design rules.
 
@@ -124,14 +126,23 @@ Still to check:
 - **No song-popularity or ranking lists.**
 - **The library must not depend on platform code.** Wails lives only in
   `ports/desktop`, which is its own module.
-- **`server.Run` assembles the server.** Every port goes through it; keep
-  `main` packages thin.
+- **One place assembles the app.** `session.OpenApp` opens the databases and the
+  backend. A port with web pages goes through `server.Run`, and a native one
+  through `session.Open`; keep `main` packages and bridges thin.
+- **Screens sit over the Go core.** What a button does, and the sentence that
+  answers it, is a step in `flows`. What runs in the background is in `session`.
+  `webui` holds only templates, routes, cookies and the event stream; Swift and
+  Kotlin hold only screens and what the platform demands.
+- **Results of `flows` and `session` cross to Swift and Kotlin as JSON**: plain
+  structs with `json` tags, enums as strings, no functions or channels. An error
+  is a `*flows.Error`.
 - **Before writing or changing Swift code**, read the
   [Swift guide](https://github.com/RangelReale/personal-ai-shared/blob/master/app-guides/swift.md).
   Add a lesson that other Swift apps can use there, in the same change.
 - **Close sessions cleanly.** Keep the `SIGPIPE` handling in
-  `cmd/ck-karaoke-server`, keep `server.Run` waiting for the device session, and
-  never return `START_STICKY` on Android.
+  `cmd/ck-karaoke-server`, keep `server.Run`, `Session.Close` and
+  `Session.Suspend` waiting for the device session, and never return
+  `START_STICKY` on Android.
 - **Favorites sharing and backup only add.** `favorites.DB.AddSongs` and
   `EnsureFolder` are the only writes they use. Do not add delete paths to them.
 - **Keep the QR and XML formats compatible**; existing codes and backup files
@@ -163,9 +174,9 @@ Wait for the session echo before sending commands; never sleep instead.
 
 1. `go build ./... && go vet ./... && go test ./...`, and `gofmt -l .` prints
    nothing.
-2. For `server/`, `client/` or `webui/` changes, also run the debug server
-   against a unit and check that the `listening <addr>` line appears (the Android
-   wrapper parses it).
+2. For `server/`, `session/`, `flows/`, `client/` or `webui/` changes, also run
+   the debug server against a unit and check that the `listening <addr>` line
+   appears (the Android wrapper parses it).
 3. Cross-compile the phone builds, which surface desktop-only assumptions:
    `GOOS=android GOARCH=arm64 CGO_ENABLED=0 go build ./cmd/ck-karaoke-server`.
 4. Vet the desktop module from `ports/desktop` with `-tags desktop,production`.
