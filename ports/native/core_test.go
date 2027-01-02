@@ -166,6 +166,9 @@ func TestSuspendAndResume(t *testing.T) {
 	value[any](t, callStep(s, "waitSuspended", ""))
 	require.Eventually(t, func() bool { return unit.Sessions() == 0 }, wait, tick)
 	value[any](t, callStep(s, "resume", ""))
+	// It may be online again before anybody asked, and a state that is equal to
+	// the one told last is not told again.
+	value[any](t, callStep(s, "tellAll", ""))
 	until(t, s, online)
 }
 
