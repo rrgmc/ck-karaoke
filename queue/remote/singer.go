@@ -11,12 +11,12 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/queue/kmapi/wire"
 	"github.com/rrgmc/ck-karaoke/queue/kmclient"
-	"github.com/rrgmc/ck-karaoke/webui"
 )
 
-var _ webui.Singer = (*Backend)(nil)
+var _ flows.Singer = (*Backend)(nil)
 
 // seat is this phone's singer at one queue manager, for one evening.
 type seat struct {
@@ -100,7 +100,7 @@ func (b *Backend) mySeat(ctx context.Context, create bool, name string) (seat, *
 	id := b.id
 	b.mu.Unlock()
 	if id == "" {
-		return seat{}, nil, webui.ErrQueueManager
+		return seat{}, nil, flows.ErrQueueManager
 	}
 	singers, err := b.client.Singers(ctx)
 	if err != nil {
@@ -138,8 +138,8 @@ func (b *Backend) request(ctx context.Context, song int) error {
 }
 
 // Me describes this phone's singer and their requests tonight.
-func (b *Backend) Me(ctx context.Context) webui.Me {
-	var me webui.Me
+func (b *Backend) Me(ctx context.Context) flows.Me {
+	var me flows.Me
 	rs, err := b.client.Requests(ctx)
 	if err != nil {
 		me.Err = wrap(err)
@@ -161,7 +161,7 @@ func (b *Backend) Me(ctx context.Context) webui.Me {
 		if r.Singer != s.Singer {
 			continue
 		}
-		mr := webui.MyRequest{
+		mr := flows.MyRequest{
 			ID:     strconv.FormatUint(r.ID, 10),
 			SongID: strconv.FormatUint(uint64(r.Number), 10),
 			State:  r.State,

@@ -6,14 +6,10 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 
-	"github.com/rrgmc/ck-karaoke/catalog"
-	"github.com/rrgmc/ck-karaoke/demo"
-	"github.com/rrgmc/ck-karaoke/favorites"
+	"github.com/rrgmc/ck-karaoke/session"
 	"github.com/rrgmc/ck-karaoke/webui"
 )
 
@@ -43,7 +39,7 @@ type withDemo struct {
 	closed   bool
 	demo     *webui.Server
 	handler  http.Handler
-	favs     *favorites.DB
+	app      *session.App
 	stop     context.CancelFunc
 	machineC chan struct{}
 }
@@ -119,33 +115,14 @@ func (d *withDemo) open() (http.Handler, error) {
 		return d.handler, nil
 	}
 
-	if err := os.MkdirAll(d.dir, 0o755); err != nil {
-		return nil, err
-	}
-	songDB := filepath.Join(d.dir, "song.db")
-	favDB := filepath.Join(d.dir, "favorites.db")
-	for _, old := range []string{songDB, favDB, favDB + "-wal", favDB + "-shm", favDB + "-journal"} {
-		if err := os.Remove(old); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return nil, err
-		}
-	}
-	if err := catalog.Create(songDB, "DEMO", demo.Songs()); err != nil {
-		return nil, err
-	}
-	songs, err := catalog.Open(songDB)
+	app, err := session.OpenDemo(d.dir, d.name)
 	if err != nil {
 		return nil, err
 	}
-	favs, err := favorites.Open(favDB)
+	srv, err := webui.New(app.Backend, app.Songs, app.Favorites, d.logger, webui.Options{})
 	if err != nil {
-		songs.Close()
-		return nil, err
-	}
-	machine := demo.New(d.name)
-	srv, err := webui.New(machine, songs, favs, d.logger, webui.Options{})
-	if err != nil {
-		songs.Close()
-		favs.Close()
+		app.Songs.Close()
+		app.Close()
 		return nil, err
 	}
 
@@ -153,9 +130,9 @@ func (d *withDemo) open() (http.Handler, error) {
 	d.machineC = make(chan struct{})
 	go func() {
 		defer close(d.machineC)
-		machine.Run(ctx)
+		app.Run(ctx, songHolder{srv})
 	}()
-	d.demo, d.favs, d.stop = srv, favs, cancel
+	d.demo, d.app, d.stop = srv, app, cancel
 	d.handler = srv.Handler()
 	d.logger.Info("demo opened")
 	return d.handler, nil
@@ -183,7 +160,7 @@ func (d *withDemo) Close() {
 	d.stop()
 	<-d.machineC
 	d.demo.Close()
-	if err := d.favs.Close(); err != nil {
+	if err := d.app.Close(); err != nil {
 		d.logger.Warn("closing the demo's favorites", "error", err)
 	}
 	d.demo, d.handler = nil, nil

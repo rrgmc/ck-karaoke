@@ -52,7 +52,7 @@ func addAppIcons(files fileSet) error {
 	}
 	files.text(android+"/main/res/drawable/ic_launcher_foreground.xml", launcherForeground())
 	for _, name := range []string{"ic_launcher", "ic_launcher_round"} {
-		files.text(android+"/main/res/mipmap-anydpi-v26/"+name+".xml", launcherIcon)
+		files.text(android+"/main/res/mipmap-anydpi/"+name+".xml", launcherIcon)
 	}
 	return nil
 }

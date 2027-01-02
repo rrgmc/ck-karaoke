@@ -1,3 +1,7 @@
+// Package webui serves a mobile-friendly UI for a karaoke device.
+//
+// It holds the templates, the routes, the cookies and the event stream. What a
+// button does is in package flows.
 package webui
 
 import (
@@ -16,8 +20,8 @@ import (
 	"time"
 
 	"github.com/rrgmc/ck-karaoke/catalog"
-	"github.com/rrgmc/ck-karaoke/client"
 	"github.com/rrgmc/ck-karaoke/favorites"
+	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/i18n"
 	"github.com/rrgmc/ck-karaoke/updates"
 )
@@ -31,24 +35,16 @@ var staticFS embed.FS
 // Server is the web UI.
 type Server struct {
 	dev Backend
-	// songs is the song list, nil until one is loaded; see songlist.go.
-	songs atomic.Pointer[catalog.DB]
+	// songs is the song list, or how far it is.
+	songs flows.SongList
 	// songListPath is where a downloaded or imported song list is written,
 	// or empty when the caller offers neither.
 	songListPath string
 	// nameFile keeps the session name set on the Settings page, or is empty
 	// when the name cannot be changed there.
 	nameFile string
-	// fetchSongList brings a song list from the backend; see FetchSongList.
-	fetchSongList SongListFetcher
-	listMu        sync.Mutex
-	// fetches counts song list downloads under way, and closing stops new
-	// ones; see Close.
-	fetches   sync.WaitGroup
-	closing   bool
-	listState songListState
-	favs      *favorites.DB
-	logger    *slog.Logger
+	favs     *favorites.DB
+	logger   *slog.Logger
 	// allowFolderDelete gates folder deletion, which is the one irreversible
 	// action in the UI and is off unless the operator asked for it.
 	allowFolderDelete bool
@@ -76,21 +72,16 @@ type Server struct {
 	defaultLan atomic.Int64
 	// stopping is closed when shutdown begins, so the event streams let go of
 	// their connections.
-	stopping chan struct{}
-	stopOnce sync.Once
-	// refreshing guards against piling up queue requests, which take about two
-	// seconds each.
-	refreshing atomic.Bool
+	stopping  chan struct{}
+	stopOnce  sync.Once
+	refresher flows.Refresher
 	// runID identifies this run of the server. The ⋯ toggle's cookie carries
 	// it, so the toggle starts off each time the app starts.
 	runID string
 }
 
-// DefaultLanguage is what the language filter starts on. The catalogue is
-// mostly Portuguese, but the filter opening on one language rather than all of
-// them is the point: eleven thousand songs in a language you do not sing is a
-// worse starting page than two thousand in one you do.
-const DefaultLanguage = "English"
+// DefaultLanguage is what the language filter starts on.
+const DefaultLanguage = flows.DefaultLanguage
 
 // Options are the settings that are not wiring.
 type Options struct {
@@ -174,10 +165,9 @@ func New(dev Backend, songs *catalog.DB, favs *favorites.DB, logger *slog.Logger
 	}
 	srv := &Server{
 		dev: dev, favs: favs, logger: logger,
-		songListPath:  opts.SongListPath,
-		fetchSongList: opts.FetchSongList,
-		nameFile:      opts.NameFile,
-		tmpl:          byLang[i18n.English], byLang: byLang,
+		songListPath: opts.SongListPath,
+		nameFile:     opts.NameFile,
+		tmpl:         byLang[i18n.English], byLang: byLang,
 		hub: newHub(), stopping: make(chan struct{}),
 		allowFolderDelete: opts.AllowFolderDelete,
 		saveFile:          opts.SaveFile,
@@ -192,8 +182,13 @@ func New(dev Backend, songs *catalog.DB, favs *favorites.DB, logger *slog.Logger
 	if srv.appName == "" {
 		srv.appName = "CK Karaoke"
 	}
-	if unit, ok := dev.(unitBackend); ok && srv.fetchSongList == nil {
-		srv.fetchSongList = unitFetcher(unit.dev)
+	srv.songs.Path, srv.songs.Fetcher, srv.songs.Logger = opts.SongListPath, opts.FetchSongList, logger
+	srv.songs.Changed = srv.songListChanged
+	if dev != nil {
+		srv.songs.From = dev.Addr
+	}
+	if unit := flows.DeviceOf(dev); unit != nil && srv.songs.Fetcher == nil {
+		srv.songs.Fetcher = flows.UnitSongList(unit)
 	}
 	if songs != nil {
 		srv.songs.Store(songs)
@@ -219,6 +214,7 @@ func New(dev Backend, songs *catalog.DB, favs *favorites.DB, logger *slog.Logger
 // streams close themselves and shutdown finishes at once.
 func (s *Server) BeginShutdown() {
 	s.stopOnce.Do(func() { close(s.stopping) })
+	s.songs.Stop()
 }
 
 // Close ends the server's background work, waits for a song list download
@@ -226,13 +222,7 @@ func (s *Server) BeginShutdown() {
 // has stopped serving.
 func (s *Server) Close() {
 	s.BeginShutdown()
-	s.listMu.Lock()
-	s.closing = true
-	s.listMu.Unlock()
-	s.fetches.Wait()
-	if db := s.cat(); db != nil {
-		db.Close()
-	}
+	s.songs.Close()
 }
 
 // AllowFolderDelete reports whether the delete control should be offered.
@@ -242,7 +232,7 @@ func (s *Server) AllowFolderDelete() bool { return s.allowFolderDelete }
 // wires it to the backend's status callback.
 //
 // Nothing is rendered when nobody is subscribed. The device pushes state about
-// every 1.5s and this is not a cheap callback — playerData looks the song up in
+// every 1.5s and this is not a cheap callback — DescribeNow looks the song up in
 // SQLite and the template is executed in full — so a server with no page open
 // was doing that forty times a minute for no reader. The cost of being wrong is
 // only that a page opening in the next 1.5s misses one replay from hub.latest,
@@ -255,7 +245,7 @@ func (s *Server) PublishStatus(st *Status) {
 	if s.hub.count() == 0 {
 		return
 	}
-	s.publish(eventPlayer, "_player.html", s.playerData(st))
+	s.publish(eventPlayer, "_player.html", s.stepsIn(i18n.English).DescribeNow(context.Background(), st))
 }
 
 // watchConnection wires the backend's up/down transitions to notifications, so
@@ -268,27 +258,14 @@ func (s *Server) watchConnection(dev Backend) {
 		s.publishBanner(online, reason)
 		s.publishConn(online)
 
-		switch {
-		case online:
-			s.notify(toastGood, "Device connected")
-			if _, ok := s.dev.(unitBackend); ok {
-				s.FetchSongList()
-			}
-		case errors.Is(reason, client.ErrBusy):
-			// Worth spelling out: the usual cause is another
-			// remote still holding the single connection slot.
-			s.notify(toastBad, "Device is busy — it allows one connection at a time. Close any other remote.")
-		case errors.Is(reason, ErrAway):
-			s.notify(toastWarn, "The karaoke machine is not connected to the queue manager.")
-		case errors.Is(reason, ErrQueueManager):
-			s.notify(toastWarn, "Queue manager unreachable — retrying")
-		case errors.Is(reason, ErrNoDevice), errors.Is(reason, ErrNoQueueManager):
-			// The banner already says the app is looking; a toast on top
-			// of it on every start with no device nearby is noise.
-		case reason != nil:
-			s.notify(toastWarn, "Device unreachable — retrying")
-		default:
-			s.notify(toastWarn, "Device disconnected — reconnecting")
+		if _, tell := flows.ConnectionNotice(i18n.English, online, reason); tell {
+			s.hub.publish(eventToast, func(lang i18n.Lang) string {
+				said, _ := flows.ConnectionNotice(lang, online, reason)
+				return toastHTML(string(said.Tone), said.Text)
+			})
+		}
+		if online && flows.DeviceOf(s.dev) != nil {
+			s.FetchSongList()
 		}
 	})
 }
@@ -298,45 +275,13 @@ func (s *Server) publishBanner(online bool, reason error) {
 	s.publish(eventBanner, "_banner.html", bannerData{
 		Online:     online,
 		DeviceAddr: s.dev.Addr(),
-		Reason:     offlineReason(reason),
+		Reason:     flows.ReasonOf(reason),
 	})
 }
 
 // publishConn updates the session indicator in the tab bar.
 func (s *Server) publishConn(online bool) {
 	s.publish(eventConn, "_conn.html", online)
-}
-
-// Why the device is unavailable, for the banner to put into words.
-const (
-	reasonBusy         = "busy"
-	reasonUnreachable  = "unreachable"
-	reasonAway         = "away"
-	reasonQueueManager = "queue-manager"
-	reasonSearching    = "searching"
-	// reasonSearchingQueue is reasonSearching for the queue manager.
-	reasonSearchingQueue = "searching-queue"
-)
-
-// offlineReason classifies a dial failure, so the banner can say "busy" rather
-// than a generic "offline".
-func offlineReason(err error) string {
-	switch {
-	case err == nil:
-		return ""
-	case errors.Is(err, client.ErrBusy):
-		return reasonBusy
-	case errors.Is(err, ErrAway):
-		return reasonAway
-	case errors.Is(err, ErrQueueManager):
-		return reasonQueueManager
-	case errors.Is(err, ErrNoDevice):
-		return reasonSearching
-	case errors.Is(err, ErrNoQueueManager):
-		return reasonSearchingQueue
-	default:
-		return reasonUnreachable
-	}
 }
 
 // Handler returns the HTTP routes.
@@ -491,7 +436,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, name string, data 
 	data.Lang = langOf(r)
 	data.Online = s.dev.Online()
 	data.DeviceAddr = s.dev.Addr()
-	data.OfflineReason = offlineReason(s.dev.LastError())
+	data.OfflineReason = flows.ReasonOf(s.dev.LastError())
 	if q := s.dev.Queue(); q != nil {
 		data.QueueCount = q.Total
 	}
@@ -504,9 +449,9 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, name string, data 
 	data.PeerApp = s.peerApp
 	data.Update = s.updateNotice()
 	data.OpensOutside = s.openURL != nil
-	_, data.HasSetup = s.setup()
+	data.HasSetup = s.stepsIn(data.Lang).HasSetup()
 	data.Caps = s.caps()
-	_, data.HasHost = s.host()
+	data.HasHost = s.stepsIn(data.Lang).HasHost()
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Language", data.Lang.Tag())

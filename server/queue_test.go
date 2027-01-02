@@ -22,6 +22,7 @@ import (
 	"github.com/rrgmc/ck-karaoke/queue/kmapi"
 	"github.com/rrgmc/ck-karaoke/queue/kmapi/kmapitest"
 	"github.com/rrgmc/ck-karaoke/queue/kmclient"
+	"github.com/rrgmc/ck-karaoke/session"
 )
 
 // songDB writes a song database with the unit's schema and the songs
@@ -168,7 +169,7 @@ func TestRunQueueUsesTheRememberedAddress(t *testing.T) {
 	assert.Equal(t, qm.URL, device)
 	require.Eventually(t, func() bool { return exists(filepath.Join(dir, "song.db")) },
 		10*time.Second, 20*time.Millisecond, "the song list came from the remembered address")
-	assert.Equal(t, host, readAddr(lastAddrFile))
+	assert.Equal(t, host, session.ReadAddr(lastAddrFile))
 }
 
 // A song list that differs from the queue manager's is downloaded beside it,
@@ -190,33 +191,33 @@ func TestRunQueueStagesANewerCatalogue(t *testing.T) {
 
 	cfg := Config{Addr: qm.URL, SongDB: songs, FavDB: filepath.Join(dir, "favorites.db")}
 	_, _, stop := startQueue(t, cfg)
-	require.Eventually(t, func() bool { return exists(songs + stagedSuffix) },
+	require.Eventually(t, func() bool { return exists(songs + session.StagedSuffix) },
 		10*time.Second, 20*time.Millisecond, "the newer list waits beside the one in use")
 	got, err := os.ReadFile(songs)
 	require.NoError(t, err)
 	assert.Equal(t, content, got, "the list in use is left alone while it is open")
 
 	stop()
-	promoteSongs(songs, quietLogger())
+	session.PromoteSongs(songs, quietLogger())
 	want, err := os.ReadFile(served)
 	require.NoError(t, err)
 	got, err = os.ReadFile(songs)
 	require.NoError(t, err)
 	assert.Equal(t, want, got)
-	assert.False(t, exists(songs+stagedSuffix))
+	assert.False(t, exists(songs+session.StagedSuffix))
 }
 
 func TestPromoteSongsDropsADamagedDownload(t *testing.T) {
 	dir := t.TempDir()
 	songs := filepath.Join(dir, "song.db")
 	require.NoError(t, os.WriteFile(songs, []byte("in use"), 0o644))
-	require.NoError(t, os.WriteFile(songs+stagedSuffix, []byte("not really sqlite"), 0o644))
+	require.NoError(t, os.WriteFile(songs+session.StagedSuffix, []byte("not really sqlite"), 0o644))
 
-	promoteSongs(songs, quietLogger())
+	session.PromoteSongs(songs, quietLogger())
 	got, err := os.ReadFile(songs)
 	require.NoError(t, err)
 	assert.Equal(t, "in use", string(got))
-	assert.False(t, exists(songs+stagedSuffix))
+	assert.False(t, exists(songs+session.StagedSuffix))
 }
 
 func TestTheQueueBuildHasASetupPage(t *testing.T) {
@@ -361,3 +362,10 @@ func TestTheQueueBuildRequestsForThisPhone(t *testing.T) {
 	require.NotNil(t, singers.Singers[0].Name)
 	assert.Equal(t, "Ana", *singers.Singers[0].Name)
 }
+
+func exists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
+}
+
+func quietLogger() *slog.Logger { return slog.New(slog.NewTextHandler(io.Discard, nil)) }

@@ -149,6 +149,7 @@ Settings. *My songs* stands at the top of Queue, as in KM Remote.
 
 **These stay the same, by decision:**
 
+- Volumes have a plus and a minus button on every platform, and no slider. The unit has 13 steps.
 - The transport is on Now. The player bar has none, so nobody stops a song by accident.
 - ⋯ is off at each start, and needs turning on.
 - CK Queue Remote has no way to reach the unit.
@@ -209,7 +210,7 @@ the same way. `master` stays ready for a release of the web-based apps at any ti
 - **Merge `master` into `native-apps`** before each milestone, and after each change to `webui` or
   `server` there. Milestone 1 moves that code, so a late merge means conflicts.
 - Fixes to the released apps go to `master` as always, and reach `native-apps` with that merge.
-- `flows` changes code that is released. Its pull requests only move code, and the tests of the web
+- `flows` changes code that is released. Its pull request only moves code, and the tests of the web
   pages must pass unchanged.
 - **CI gets a component for each new folder**, with its path rules, in the pull request that adds the folder.
 - At the end of each milestone, run the CI workflow by hand on `native-apps`, so that every platform is tested.
@@ -226,15 +227,20 @@ command that changes stored state on the unit still needs the owner's yes.
 
 - [x] The branch `native-apps`, with this plan.
 - [x] The [choices of the owner](#choices-of-the-owner).
-- [ ] `docs/ARCHITECTURE.md` and `CLAUDE.md`: native screens over the Go core, and who assembles what.
+- [x] `docs/ARCHITECTURE.md`: native screens over the Go core, and who assembles what.
+- [x] The same in the rules of `CLAUDE.md`.
 
 ### 1. `flows` and `session`
 
-- [ ] Move the backend types and `Device`. No change in behavior.
-- [ ] Move the steps, one pull request for each group: songs and queue, player, favorites, sharing and
-      backup, song list and settings, singer and host.
-- [ ] `session`, with the demo, the preferences file and the stream of updates. `server.Run` uses its parts.
-- [ ] The debug server and the Windows app run against a unit as before.
+- [x] Move the backend types and `Device`. No change in behavior.
+- [x] Move the steps in one pull request, with one commit for each group: songs and queue, player,
+      favorites, sharing and backup, song list and settings, singer and host.
+- [x] `session`, with the demo, the preferences file and the stream of updates. `server.Run` uses its parts.
+- [x] The debug server runs against a unit as before. So do connecting, the song list, and closing and
+      opening the session again, through `session`.
+- [ ] The Windows app runs against a unit as before.
+      Checked without a unit: the debug server starts, prints its `listening` line, serves its pages in
+      the demo and ends cleanly. Left: the debug server and the Windows app against a real unit.
 
 ### 2. The bridge
 
@@ -285,7 +291,9 @@ command that changes stored state on the unit still needs the owner's yes.
 
 ### 8. Android: CK Karaoke
 
-- [ ] The Gradle project with its wrapper, the NDK build, a `task`, and the shared pieces.
+- [x] The Gradle project with its wrapper, a `task`, and the shared pieces with a gallery.
+- [ ] The NDK build of the Go core, and JNA in the app.
+- [ ] Plus and minus buttons for the volumes, in place of the sliders of the shared pieces.
 - [ ] Everything in milestones 3 to 6, with the back gesture, edge-to-edge drawing and TalkBack.
 - [ ] The service with its notification. After the ten minutes, after *Stop* and after swiping the app away,
       check on the unit that its place is free.
@@ -345,7 +353,7 @@ nothing is converted.
 
 | Risk | What is done about it |
 |---|---|
-| `flows` breaks the web app of Windows and Linux | It comes first, in pull requests that only move code, with the page tests unchanged |
+| `flows` breaks the web app of Windows and Linux | It comes first, in a pull request that only moves code, with the page tests unchanged |
 | `native-apps` and `master` drift apart | `master` is merged in before each milestone and after each change to the same code |
 | The iPad is too slow, or a control is missing on iPadOS 17 | A bare app runs there in milestone 2, and each iOS milestone ends there |
 | An app that Android freezes keeps its place on the unit | The service keeps the app running until the session is closed, and milestone 8 checks it on a real unit |
@@ -363,3 +371,4 @@ Made on 2027-01-02:
 3. **The web-based iOS and Android projects stay**, to build by hand, as in KaraokeMachine.
 4. **The App Store waits for the native app.** Nothing was sent to Apple yet, and its pictures and
    texts would change.
+5. **Volumes have plus and minus buttons** on every platform.

@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/i18n"
 )
 
@@ -153,14 +154,14 @@ func goMessages(t *testing.T, pattern string) []string {
 }
 
 // usedMessages is every message the app translates: the web UI's templates and
-// Go code, and the desktop port, which shares the catalogue.
+// Go code, the steps behind them, and the desktop port, which shares the
+// catalogue.
 func usedMessages(t *testing.T) []string {
 	used := templateMessages(t)
 	used = append(used, goMessages(t, "*.go")...)
 	used = append(used, goMessages(t, "../ports/desktop/*.go")...)
-	for _, k := range knownErrors {
-		used = append(used, k.msg)
-	}
+	used = append(used, goMessages(t, "../flows/*.go")...)
+	used = append(used, flows.ErrorMessages()...)
 	slices.Sort(used)
 	return slices.Compact(used)
 }

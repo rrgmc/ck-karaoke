@@ -7,18 +7,26 @@ rules that keep it working. The wire protocol itself is in
 ## Layers
 
 ```
-ports/android   ports/ios   ports/desktop   cmd/ck-karaoke-server
-      \             |             |             /
-       +------------+------ server -------------+
-                            |
-                          webui ---- favorites (+ qrshare, xmlbackup)
-                            |
-             unit backend --+-- queue backend (queue/remote)
-                  |         |         |
-               client ---- catalog   queue/kmclient
-                  |
-               protocol
+native screens           ports/android  ports/ios  ports/desktop  cmd/ck-karaoke-server
+      |                         \           |            |            /
+      |                          +----------+-- server --+-----------+
+      |                                     |     |
+      +--------------- session -------------+   webui
+                          |                       |
+                          +---------- flows ------+
+                                        |
+                  unit backend ---------+--------- queue backend (queue/remote)
+                       |                |                 |
+                    client     catalog, favorites   queue/kmclient
+                       |        (+ qrshare, xmlbackup)
+                    protocol
 ```
+
+**Screens sit over the Go core.** A screen is a web page of `webui`, or a native
+one in Swift or Kotlin. Neither decides anything about the unit, the song list or
+the favorites: what a button does is a step in `flows`, and what runs in the
+background is in `session`. A rule or a sentence written in a screen would have
+to be written once for each platform.
 
 - `protocol` is the wire format and nothing else. It has two layers: `Frame` is
   the wire form and `Message` the meaning. Receiving goes
@@ -30,13 +38,30 @@ ports/android   ports/ios   ports/desktop   cmd/ck-karaoke-server
   `protocol/command.go` and, optionally, a typed method on `client.Client`.
 - `client` owns one RakNet session. `catalog` is a read-only view of the song
   database the device sends. `favorites` is a separate SQLite file the app owns.
-- `webui` serves htmx pages and one server-sent event stream. The pages drive
-  a `webui.Backend`: the unit's long-lived session in `webui.Device`, or a CK
-  Queue Manager through `queue/remote`.
-- `server` assembles everything from a `server.Config`.
+- `flows` holds what the apps do, step by step, without a screen. A step checks
+  the input, acts on a `flows.Backend` or the databases, and answers with a plain
+  result and the sentence to show. The backend is the unit's long-lived session
+  in `flows.Device`, or a CK Queue Manager through `queue/remote`.
+- `webui` serves htmx pages and one server-sent event stream. It holds the
+  templates, the routes, the cookies and the stream, and calls `flows` for the
+  rest.
+- `session` is the app without a screen and without a socket. `session.App` is
+  the parts: the backend, the databases, the search for the machine and the check
+  for newer versions. `session.Session` is a whole app over them for native
+  screens, with the preferences, the demo and a stream of updates; see
+  [The session of a native app](#the-session-of-a-native-app).
+- `server` adds the web pages and the HTTP server to a `session.App`, from a
+  `server.Config`.
 - `updates` looks for newer versions of an app. `webui`, `queue/manager` and the
   tray app show what it finds; see [Newer versions](#newer-versions).
-- `i18n` holds the translations that `webui` and `ports/desktop` use.
+- `i18n` holds the translations that `flows`, `webui` and `ports/desktop` use.
+- **Dependencies point one way.** `flows` never imports `session`, `webui`,
+  `server` or `net/http` handlers, and `session` never imports `webui` or
+  `server`.
+- **What `flows` and `session` return crosses a border as JSON**, to Swift and
+  Kotlin. Results are plain exported structs with `json` tags and enums as
+  strings. They hold no functions, channels or template types. An error is a
+  `*flows.Error`: a code for the program and a sentence for the person.
 - `queue/...` is a second, separate server: the queue manager, which owns the
   unit's queue and serves KaraokeMachine's API. It shares `protocol`, `client`
   and `catalog` and nothing else; see [QUEUE-MANAGER.md](QUEUE-MANAGER.md).
@@ -44,19 +69,20 @@ ports/android   ports/ios   ports/desktop   cmd/ck-karaoke-server
 ## Two backends, two apps
 
 The same pages drive either the karaoke unit or a CK Queue Manager. They talk
-to a `webui.Backend`, never to the unit directly:
+to a `flows.Backend`, never to the unit directly:
 
-- **The unit backend** (`webui.UnitBackend`) adapts `webui.Device`. Its
-  capabilities are the zero value of `webui.Capabilities`.
+- **The unit backend** (`flows.Unit`) adapts `flows.Device`. Of the
+  `flows.Capabilities` it sets only `EntryIDs`, because a song id names its
+  place in the unit's queue.
 - **The queue backend** (`queue/remote.Backend`) uses KaraokeMachine's API
   through `queue/kmclient`. It sets `Requests` and `EntryIDs`, and sets
   `NoMixer` and `NoCutAhead` to hide what the queue manager does not offer.
 
 **Templates read capabilities, never the build.** A tab or a button appears
-because the backend can do it. The optional interfaces `webui.Setup`,
-`webui.Singer` and `webui.Host` add the Setup, My songs and Host pages; the
+because the backend can do it. The optional interfaces `flows.Setup`,
+`flows.Singer` and `flows.Host` add the Setup, My songs and Host pages; the
 unit backend implements none of them. Backend errors arrive as the sentinel
-errors in `webui/backend.go`, so the pages translate them once.
+errors in `flows/backend.go`, so `flows/errors.go` words them once.
 
 `server.Config.Backend` picks the backend: `unit`, the default, or `queue`.
 It is fixed at build time, so each backend is its own app:
@@ -117,11 +143,12 @@ Info.plist, and `Server.swift` passes it to the bridge as `CK_BACKEND`.
 
 ## The demo
 
-`demo.Machine` is a third `webui.Backend`: a simulated unit with invented songs,
+`demo.Machine` is a third `flows.Backend`: a simulated unit with invented songs,
 for people without a unit, and for the App Store's reviewers. CK Queue Remote
 does not offer it.
 
-- **It runs beside the real pages, not instead of them.** `server.withDemo` holds
+- **It runs beside the real machine, not instead of it.** `session.OpenDemo`
+  makes it for both kinds of screens. `server.withDemo` holds
   two `webui.Server`s and picks one for each request by the `ck_demo` cookie, so
   one browser in the demo changes nothing for the others. The real session goes
   on searching meanwhile.
@@ -153,9 +180,9 @@ native shells and the desktop dialogs still follow the system.
   pages in different languages, so `hub.publish` takes a function and renders it
   once for each language that has a page open.
 - **The library stays English.** Its errors are for logs and callers;
-  `webui.errorText` maps the ones a user meets to translated messages.
+  `flows.Fail` gives the ones a user meets a code and a translated sentence.
 - **Tests keep the catalogue complete.** `webui/i18n_test.go` extracts every
-  literal message from the templates and the Go code of `webui` and
+  literal message from the templates and the Go code of `webui`, `flows` and
   `ports/desktop`, and fails on a missing or unused translation.
   `i18n/i18n_test.go` checks that each translation keeps its format verbs.
 - **The native shells use their platform's own mechanism**: string resources on
@@ -163,13 +190,41 @@ native shells and the desktop dialogs still follow the system.
   declare `pt-BR` (`CFBundleLocalizations`), because WKWebView builds its
   `Accept-Language` from the languages the bundle declares.
 
-## The server is assembled by `server.Run`, not by `main`
+## One place assembles the app, and it is not `main`
 
-Every front end starts the server the same way: build a `server.Config` and
-call `server.Run`. The debug CLI only parses flags and prints the LAN banner.
+`session.OpenApp` opens the databases, picks the backend and sets up the search.
+Two callers use it, and every front end goes through one of them:
+
+- **Web pages:** build a `server.Config` and call `server.Run`. The debug CLI
+  only parses flags and prints the LAN banner.
+- **Native screens:** fill a `session.Options` and call `session.Open`. There is
+  no server and no port.
+
 `Config.Ready` reports the listening address and the device address, which no
 caller knows in advance because the app ports bind port 0 and the device usually
 comes from discovery.
+
+### The session of a native app
+
+- **A step is a method of `Session`.** It answers when it is done. It may be
+  called from any thread.
+- **`Next` is the one stream of updates.** It blocks until something changed, and
+  returns the whole new state of one kind, such as the queue. The session keeps
+  only *which* kinds changed and reads the state when `Next` takes it, so an app
+  that was frozen gets the present and no backlog. A state that is equal to the
+  one told last is not told again.
+- **Preferences are in `preferences.json`** in the data folder: the language, a
+  typed address, and the place in the song list. The filters last 30 days and the
+  row two hours. The buttons *play next* and *play now* are hidden at each start,
+  so nobody cuts ahead by mistake. A damaged file is set aside and the app starts
+  without it.
+- **`Suspend` and `Close` wait** until the unit has been told; see
+  [Closing cleanly](#closing-cleanly).
+- **The demo is a second machine in the same session.** `StartDemo` and
+  `StopDemo` switch which one the steps and the updates are about.
+- **The queue manager is asked again** for the access level, this phone's songs
+  and the evening when something changed, and when a screen that shows them opens
+  (`ScreenOpened`), because it tells nobody when its owner changes a level.
 
 ## Three ways to host the server
 
@@ -185,12 +240,12 @@ restarts; the port moves every time.
 
 ## The device can be off
 
-Browsing, searching and favorites need no device, so `server.Run` never waits
-for one. It opens the song list if there is one, starts the device session, and
-serves at once.
+Browsing, searching and favorites need no device, so neither `server.Run` nor
+`session.Open` waits for one. It opens the song list if there is one, starts the device session, and
+is ready at once.
 
 `Config.LastAddrFile` remembers where the device was last found, and the
-session starts on that address. With `Config.Addr` empty, `webui.Device`
+session starts on that address. With `Config.Addr` empty, `flows.Device`
 searches before its first dial and again after every failed dial, because the
 unit's address comes from DHCP and can change. A search that finds the unit at
 a new address moves the session there and remembers it. A search that finds
@@ -209,7 +264,7 @@ The song list is the device's own song database (`song.db`). With none, the
 Songs tab says that the app is looking for a device, and offers two ways to
 get one:
 
-- **Download.** When the device session comes up, the web UI downloads the
+- **Download.** When the device session comes up, the app downloads the
   list over that session (`catalog.Fetch`) and shows the progress. The device
   allows one connection at a time, so the download shares the session rather
   than dialling its own.
@@ -220,7 +275,7 @@ get one:
 Either way the list goes from absent to present while the server runs. It is
 never replaced afterwards, so handlers read it without a lock.
 
-The queue backend (`runQueue`) works the same way. `remote.Backend` searches
+The queue backend works the same way. `remote.Backend` searches
 for the queue manager before each attempt to open the event stream: first the
 current address, then mDNS, or a sweep of the local network on the phones.
 When the stream opens, a missing song list is downloaded from the queue
@@ -232,12 +287,12 @@ file.
 `Config.WaitForDevice` and `Config.Searching` are deprecated, and nothing reads
 them.
 
-`webui.Device` dials with a timeout (`webui.DialTimeout`). A stale address does
+`flows.Device` dials with a timeout (`flows.DialTimeout`). A stale address does
 not fail fast: nothing answers, and RakNet's MTU discovery would otherwise wait
 forever. The timeout turns that into an ordinary error and the reconnect backoff.
 
 The device's sign that a session is dead is silence: it pushes status about every
-1.5 seconds, so `webui.Device` treats 15 seconds without status as a dropped
+1.5 seconds, so `flows.Device` treats 15 seconds without status as a dropped
 session and reconnects.
 
 ## Closing cleanly
@@ -247,8 +302,10 @@ unit holding a connection slot. Three things keep that from happening:
 
 - `client.Client.Close` waits for the notification, which the RakNet library
   sends from a timer about a second after `Close` returns.
-- `server.Run` waits for `webui.Device.Run` to return before returning itself.
-  Cancelling the context only starts the close.
+- `server.Run` and `session.Session.Close` wait for `flows.Device.Run` to return
+  before returning themselves. Cancelling the context only starts the close.
+  `Session.Suspend` waits in the same way, so that the phone may freeze the app
+  after it.
 - `cmd/ck-karaoke-server` ignores `SIGPIPE`. Android stops the server with
   `Process.destroy()`, which sends SIGTERM and immediately closes the server's
   stdout and stderr; Go's default for a write to a closed pipe on fd 1 or 2 is to
@@ -264,7 +321,7 @@ the service stops and takes the server with it. Stopping the service is the
 suspend; Android needs no other control channel.
 
 **iOS** has no foreground service. `AppDelegate` asks for background time and,
-when it runs out, calls `webui.Device.Suspend` through the bridge, which closes
+when it runs out, calls `flows.Device.Suspend` through the bridge, which closes
 the session cleanly. Returning calls `Resume`. `webui/static/resume.js`
 (`window.ckResume`) rebuilds the page's event stream after a suspension
 without reloading, so the reader keeps their place in a long list.
@@ -381,8 +438,8 @@ CK_UPDATE_URL=file:///tmp/update.json go run ./cmd/ck-karaoke-server -update-che
 
 Go's `time.Local` is UTC on Android and iOS, and neither reads `TZ`. Both
 wrappers pass `CK_TZ` (the zone name) and `CK_TZ_OFFSET` (seconds east of UTC);
-`server.LocalZone` builds a fixed zone from them and `server.Run` assigns
-`time.Local`. The offset does the work, because neither platform gives Go a
+`session.LocalZone` builds a fixed zone from them and `server.Run` assigns
+`time.Local`. `session.Options` has fields for both. The offset does the work, because neither platform gives Go a
 zoneinfo database. On iOS the bridge reads them with `C.getenv`, because the Go
 runtime copied the environment before any Swift ran.
 

@@ -25,6 +25,14 @@ CLAUDE.local.md
 /ports/android/local.properties
 /ports/android/app/src/main/jniLibs/
 
+# The native Android app's build output, and the Go core copied in for packaging.
+/ports/android-native/.gradle/
+/ports/android-native/.kotlin/
+/ports/android-native/build/
+/ports/android-native/app/build/
+/ports/android-native/local.properties
+/ports/android-native/app/src/main/jniLibs/
+
 # iOS build output. The xcframework holds the Go server, rebuilt by
 # ports/ios/build.sh, and the project is generated from ports/ios/project.yml by
 # xcodegen.

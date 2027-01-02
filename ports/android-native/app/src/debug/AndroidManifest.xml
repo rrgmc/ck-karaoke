@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The gallery of the shared pieces. It has no icon in the launcher, where the person who tries a debug build
+     would take it for another app: `adb` starts it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <activity
+            android:name=".gallery.GalleryActivity"
+            android:exported="true"
+            android:label="@string/gallery"
+            android:windowSoftInputMode="adjustResize" />
+    </application>
+</manifest>

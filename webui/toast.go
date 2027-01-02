@@ -5,15 +5,16 @@ import (
 	"html/template"
 	"net/http"
 
+	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/i18n"
 )
 
 // Toast severities.
 const (
-	toastInfo = "info"
-	toastGood = "good"
-	toastWarn = "warn"
-	toastBad  = "bad"
+	toastInfo = string(flows.ToneInfo)
+	toastGood = string(flows.ToneGood)
+	toastWarn = string(flows.ToneWarn)
+	toastBad  = string(flows.ToneBad)
 )
 
 // toastHTML renders one notification.
@@ -51,4 +52,11 @@ func (s *Server) notify(level, message string, args ...any) {
 // is already in the page's language.
 func withToast(w http.ResponseWriter, level, message string) {
 	fmt.Fprint(w, oobToast(level, message))
+}
+
+// say is withToast for a sentence of package flows. An empty one is left out.
+func say(w http.ResponseWriter, said flows.Said) {
+	if said.Text != "" {
+		withToast(w, string(said.Tone), said.Text)
+	}
 }
