@@ -1,0 +1,3 @@
+/* `pt` and not `pt-BR`, so that a device in any Portuguese reads it, as with the other words. */
+"NSLocalNetworkUsageDescription" = "Encontra o gerenciador de fila na rede local para que você possa pedir músicas.";
+"NSCameraUsageDescription" = "Lê um código de favoritos exibido em outro aparelho, para copiar músicas.";

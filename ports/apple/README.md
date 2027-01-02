@@ -1,0 +1,116 @@
+# Native apps for iOS and macOS
+
+CK Karaoke and CK Queue Remote with SwiftUI screens, for iOS 17 and macOS 14 or
+newer. Both come from the same sources. **They are trial apps**: their names and
+IDs are their own, so they install beside the released apps and never open their
+data. They have a gallery of their shared pieces, and no screens yet.
+
+The plan is in [docs/plans/native-apps.md](../../docs/plans/native-apps.md).
+
+## Where things are
+
+| Path | What it is |
+|---|---|
+| `project.yml` | the Xcode project, which [XcodeGen](https://github.com/yonaskolb/XcodeGen) writes; edit this file and never the project |
+| `Identity.xcconfig` | the names and IDs of the apps, and the signing team |
+| `Shared/App` | which app this is, its data folder, its launch arguments and its words |
+| `Shared/Pieces` | the shared pieces: buttons, rows, filters, banners, the player, the sidebar |
+| `Shared/Lists` | the long list, its saved place, and the trial list with invented songs |
+| `Shared/Gallery` | the gallery and its samples, in debug builds alone |
+| `Shared/Assets.xcassets`, `CKKaraoke`, `CKQueueRemote` | icons and colors, which `internal/cmd/gennative` writes, and the system's permission texts in `*.lproj` |
+| `iOS`, `macOS` | what only one system has |
+| `UnitTests`, `UITests`, `ScrollingTests` | the tests |
+
+`AppVariant.current` says which of the two apps a build is. The build decides it
+with the condition `CK_APP_KARAOKE` or `CK_APP_QUEUE`. No other file looks at the
+condition.
+
+**The words of the screens come from the Go core**, as a table for one language
+with the keys of the package `i18n`. The pieces read them from `Words` in the
+environment: `words("Add to queue")`. Without a table a key is its own English
+text. Only the texts that the system shows are in `.strings` files.
+
+## Building
+
+It needs Xcode with the iOS platform, and XcodeGen (`brew install xcodegen`).
+
+```bash
+ports/apple/build.sh               # both apps, for the simulator and this Mac
+ports/apple/build.sh --device      # ...and for a device, unsigned
+ports/apple/build.sh --no-app      # the Xcode project alone
+ports/apple/test.sh                # the unit tests, on a simulator
+ports/apple/test.sh --all          # and the test that opens every page of the gallery
+```
+
+Everything that they make is in `ports/apple/build`, `ports/apple/Generated` and
+`ports/apple/CKNative.xcodeproj`, which git ignores. The version comes from
+`version/VERSION`. `XCODE` names another Xcode than `/Applications/Xcode.app`.
+
+### Signing
+
+The scripts sign nothing with a certificate. To run on a device, put the ID of
+your team in `ports/apple/Local.xcconfig`, which git ignores, and press Run in
+Xcode:
+
+```
+CK_DEVELOPMENT_TEAM = <your team ID>
+```
+
+## The gallery
+
+Each piece has samples, in `#if DEBUG` at the end of its file, and a case in
+`GalleryPage`. Give a new piece both. A debug build without other arguments
+opens the gallery.
+
+| Argument | Effect |
+|---|---|
+| `-gallery <page>` | opens one page, such as `songs` or `player` |
+| `-dark YES` | dark colors |
+| `-largest-text YES` | the largest text |
+
+```bash
+ports/apple/gallery.sh <folder>             # every page in light, dark and the largest text
+ports/apple/test.sh --pictures <folder>     # every page as the system shows it, with its bars
+```
+
+Look at the pictures after each change of a piece.
+
+## Lists on old devices
+
+The list of songs has more than 10,000 rows, and it must scroll without dropped
+frames on an iPad (6th generation) with iPadOS 17. A simulator is too fast to
+show a mistake.
+
+- **Use `LongList` for songs.** It is a `List`, which uses its rows again. A
+  `LazyVStack` builds each row anew.
+- **Each element of a `ForEach` is exactly one view.** With a bare `if` in it, the
+  list builds every row to count them.
+- **No view reads the place of the list while it scrolls.** `ListScroll` keeps
+  the place, and nothing that a view watches changes with it.
+- **A row is light.** It has no menu, no popover and no `GeometryReader` of its
+  own, and it does not measure itself. What a row opens hangs on the list's
+  screen. Words that are the same on every row are read once, as
+  `SongRow.Labels`.
+- **A row keeps its height** when its state changes, so nothing moves under a
+  finger.
+- **Nothing newer than iOS 17.0** without `if #available` and a plain version.
+
+To look at the list, start a trial app with `-long-list 11000`. It invents that
+many songs. `-long-list-page 50` adds them fifty at a time, and
+`-long-list-row 9000` opens the list there. Release builds have these arguments
+too, as long as the apps are trial apps.
+
+To measure it, connect a device, unlock it, and run:
+
+```bash
+ports/apple/scrolling.sh <device ID>
+```
+
+It installs a Release build, swipes, and prints the frame rate and the hitches,
+which are the frames that came too late.
+
+## From trial to release
+
+`Identity.xcconfig` is the one file to change: give the apps their real IDs and
+names, and leave `CK_TRIAL_CONDITION` empty, which takes the trial list out.
+`DataFolder` then uses the folders of the released apps.
