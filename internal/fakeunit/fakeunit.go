@@ -39,14 +39,23 @@ type Unit struct {
 // Start runs a unit until the test ends.
 func Start(t testing.TB) *Unit {
 	t.Helper()
-	l, err := raknet.ListenConfig{ProtocolVersion: client.ProtocolVersion}.Listen("127.0.0.1:0")
+	u, err := Listen("127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("starting a fake unit: %v", err)
 	}
-	u := &Unit{Addr: l.Addr().String(), listener: l, conns: map[*raknet.Conn]bool{}}
-	go u.accept()
 	t.Cleanup(u.Stop)
 	return u
+}
+
+// Listen runs a unit at addr until Stop.
+func Listen(addr string) (*Unit, error) {
+	l, err := raknet.ListenConfig{ProtocolVersion: client.ProtocolVersion}.Listen(addr)
+	if err != nil {
+		return nil, err
+	}
+	u := &Unit{Addr: l.Addr().String(), listener: l, conns: map[*raknet.Conn]bool{}}
+	go u.accept()
+	return u, nil
 }
 
 // Sessions is how many sessions are open. One that was not closed cleanly stays

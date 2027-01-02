@@ -131,9 +131,11 @@ internal object Samples {
         listOf("E quando a chuva voltar pela janela da cozinha, meu amor, guarde as partituras na gaveta de cima"),
     )
 
-    /** The levels of a unit, and a position between two of them, as a unit may report. */
+    /** The thirteen levels of a unit. */
     val levels = listOf(0, 8, 16, 25, 33, 41, 50, 58, 66, 75, 83, 91, 100)
-    val mixer = Mixer(key = -2, tempo = 0, song = 75, mic = 50, echo = null, levels, steps = -6..6)
+
+    /** In the middle, all the way up, and not known. */
+    val mixer = Mixer(key = -2, tempo = 0, song = 75, mic = 100, echo = null, steps = -6..6)
 
     /** One for each first letter, and a few more, in the order of a list. */
     val songs: List<Song> = run {

@@ -32,6 +32,7 @@ ports/desktop/         Windows, macOS and Linux app (Wails v2, separate Go modul
 ports/queue-desktop/   the queue manager in the system tray (separate Go module)
 assets/icon/           icon source
 internal/fakeunit/     a small unit on the loopback, for tests
+internal/cmd/fakeunit/ the same unit as a command, for an app in an emulator
 internal/appicon/      the app icon: geometry, backgrounds and drawing
 internal/cmd/genicon/  renders the icon rasters
 internal/cmd/gennative/ writes the native apps' icons, colors, and types and methods of the Go core

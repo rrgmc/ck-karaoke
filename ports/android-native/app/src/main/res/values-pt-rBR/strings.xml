@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="no_screens">Este aplicativo de teste ainda não tem telas.</string>
+    <string name="connect">Conectar</string>
 </resources>
