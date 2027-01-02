@@ -28,8 +28,9 @@ ports/android/         Android app (Kotlin)
 ports/ios/             iOS app (Swift) and its Go bridge
 ports/desktop/         Windows, macOS and Linux app (Wails v2, separate Go module)
 ports/queue-desktop/   the queue manager in the system tray (separate Go module)
-assets/icon/           icon source
-internal/cmd/genicon/  renders the icon rasters
+assets/icon/           the icon as SVG (generated)
+internal/appicon/      the icon's shapes and colors
+internal/cmd/genicon/  writes the icon files of every port
 site/                  the project page on GitHub Pages
 docs/                  protocol specification, architecture notes, this file
 ```
@@ -98,10 +99,12 @@ All tests are hermetic: no device and no external data are needed. The desktop
 port is a separate module; build and vet it from `ports/desktop` with
 `-tags desktop,production`.
 
-To regenerate the icon rasters after changing the design:
+The icon is drawn by `internal/appicon`. After changing the design there, write
+the rasters, the SVG, the Android drawables and the Windows resources again:
 
 ```bash
 go run ./internal/cmd/genicon
+(cd ports/queue-desktop && go generate .)
 ```
 
 ## Continuous integration and releases
