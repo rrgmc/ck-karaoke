@@ -48,6 +48,12 @@ type Backend struct {
 	cut       context.CancelFunc
 	resumeC   chan struct{}
 	parkedC   chan struct{}
+
+	// files is held while tokenFile or singerFile is read or written. Windows
+	// refuses to replace a file that somebody reads.
+	files sync.Mutex
+	// singers is what singerFile holds, once it was read; files guards it.
+	singers *singerFile
 }
 
 // Resolver searches for the queue manager. current is the base address in

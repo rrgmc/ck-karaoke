@@ -1,0 +1,1 @@
+- CK Queue Remote: a guest's name and requested songs no longer disappear from *My songs* when the app reads and saves them at the same moment.
