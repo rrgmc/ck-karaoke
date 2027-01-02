@@ -54,10 +54,12 @@ abstract class BuildCore @Inject constructor(private val processes: ExecOperatio
     }
 }
 
+// `-Pstore` is for an app store, which updates the app by itself. The core then has no check for updates.
+val isForStore = hasProperty("store")
+
 val buildCore = tasks.register<BuildCore>("buildCore") {
     script = rootDir.resolve("../native/build.sh")
-    // `-Pstore` is for an app store, which updates the app by itself. The core then has no check for updates.
-    tags = if (hasProperty("store")) "store" else ""
+    tags = if (isForStore) "store" else ""
 }
 
 androidComponents {
