@@ -1,0 +1,61 @@
+// Written by internal/cmd/gennative.
+
+package com.rrgmc.ckkaraoke.theme
+
+import androidx.compose.ui.graphics.Color
+
+val LightPalette = Palette(
+    screen = Color(0xFFFFFFFF),
+    surface = Color(0xFFF3F3FA),
+    surfacePressed = Color(0xFFE5E4F0),
+    raised = Color(0xFFFFFFFF),
+    divider = Color(0xFFE6E5F0),
+    text = Color(0xFF17153B),
+    textDim = Color(0xFF66647F),
+    now = Color(0xFF835A00),
+    nowMark = Color(0xFFB47500),
+    nowSoft = Color(0xFFFFF6DF),
+    nowSoftPressed = Color(0xFFFDEAB8),
+    nowFill = Color(0xFFF0A500),
+    onNowFill = Color(0xFF000000),
+    alert = Color(0xFFB3261E),
+    onAlert = Color(0xFFFFFFFF),
+    alertSoft = Color(0xFFFDECEB),
+    alertSoftPressed = Color(0xFFF8D2CF),
+    good = Color(0xFF1D7A52),
+    goodSoft = Color(0xFFE2F4EA),
+    action = Color(0xFFB45309),
+    actionPressed = Color(0xFF7C3606),
+    onAction = Color(0xFFFFFFFF),
+    actionSoft = Color(0xFFFDEBDD),
+    actionSoftPressed = Color(0xFFF9D3B8),
+    actionText = Color(0xFF8F4007),
+)
+
+val DarkPalette = Palette(
+    screen = Color(0xFF0A0C14),
+    surface = Color(0xFF171C2A),
+    surfacePressed = Color(0xFF232A3B),
+    raised = Color(0xFF1B2131),
+    divider = Color(0xFF2C344A),
+    text = Color(0xFFECEFF4),
+    textDim = Color(0xFF8A92A4),
+    now = Color(0xFFFFC107),
+    nowMark = Color(0xFFFFC107),
+    nowSoft = Color(0xFF33280A),
+    nowSoftPressed = Color(0xFF4A3A0E),
+    nowFill = Color(0xFFFFC107),
+    onNowFill = Color(0xFF241800),
+    alert = Color(0xFFFF6E6E),
+    onAlert = Color(0xFF2B0707),
+    alertSoft = Color(0xFF3D191C),
+    alertSoftPressed = Color(0xFF532326),
+    good = Color(0xFF57E79A),
+    goodSoft = Color(0xFF12351F),
+    action = Color(0xFFFF9D57),
+    actionPressed = Color(0xFFFFC499),
+    onAction = Color(0xFF2A1200),
+    actionSoft = Color(0xFF3F2411),
+    actionSoftPressed = Color(0xFF57341B),
+    actionText = Color(0xFFFF9D57),
+)
