@@ -170,10 +170,12 @@ private final class CoreCheckModel {
     }
 
     /// Opens the session. Only the real one searches the network: the other ones have an address of this device,
-    /// where nothing answers, and a folder of their own.
+    /// where nothing answers, and a folder of their own. It starts empty, because a session takes a song list from a
+    /// file only while it has none.
     private func open() async throws -> Session {
         let isReal = source == .machine
         let folder = isReal ? DataFolder.standard : URL.cachesDirectory.appending(path: "core-check")
+        if !isReal { try? FileManager.default.removeItem(at: folder) }
         let session = try await Session.open(
             .thisDevice(
                 backend: AppVariant.current == .queueRemote && isReal ? .queue : .unit, folder: folder,
