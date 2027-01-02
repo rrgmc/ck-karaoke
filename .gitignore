@@ -1,5 +1,5 @@
 # Local notes, not committed.
-/local/
+local/
 CLAUDE.local.md
 .claude/settings.local.json
 
@@ -46,7 +46,7 @@ CLAUDE.local.md
 /ports/desktop/build/windows/installer/tmp/
 
 # Git worktrees, one per change; see CLAUDE.md.
-/.claude/worktrees/
+.claude/worktrees/
 
 # Packaged release files from the Taskfile.
 /dist/
