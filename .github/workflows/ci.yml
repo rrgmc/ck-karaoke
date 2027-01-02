@@ -70,10 +70,12 @@ jobs:
         apple: ports/apple
         android-native: ports/android-native
       # The tray app's macOS icon is made from the desktop app's. The Go job
-      # compares what internal/cmd/gennative wrote for the native apps.
+      # compares what internal/cmd/gennative wrote for the native apps. A test of
+      # the native Android apps looks for their words in the Portuguese table.
       groups: |
         tray-icon: ports/desktop/build/appicon.png
         native-assets: ports/apple/*.xcassets/* ports/android-native/app/src/*/res/* ports/android-native/app/src/*/theme/Palette*.kt
+        native-words: i18n/pt_br.go
       # Library code that only some platforms compile. A pull request that
       # changes it also runs them.
       platforms: |
@@ -308,6 +310,29 @@ jobs:
           gradle-version: "8.14.3"
       - run: ./ports/android/build.sh
 
+  # Both native apps, as debug and release builds, with their unit tests and lint.
+  # The tests that need a device run by hand.
+  android-native:
+    name: Android native
+    needs: changes
+    if: >-
+      (needs.changes.outputs.main == 'true' && needs.changes.outputs.full == 'true')
+      || contains(fromJSON(needs.changes.outputs.components), 'android-native')
+      || contains(fromJSON(needs.changes.outputs.groups), 'native-words')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Install the NDK and the Android platform
+        run: |
+          ndk="$(sed -n 's/.*ndkVersion = "\([^"]*\)".*/\1/p' ports/android-native/app/build.gradle.kts)"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$ndk" "platforms;android-37.0" >/dev/null
+      - run: ./ports/android-native/build.sh check
+
   ios:
     name: iOS
     needs: changes
@@ -362,7 +387,7 @@ jobs:
   ci-passed:
     name: CI passed
     if: always() && needs.changes.result != 'skipped'
-    needs: [changes, go, desktop, queue-desktop, android, ios, changelog]
+    needs: [changes, go, desktop, queue-desktop, android, android-native, ios, changelog]
     runs-on: ubuntu-latest
     steps:
       - env:
