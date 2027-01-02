@@ -47,9 +47,14 @@ jobs:
   # Which parts changed. Documentation, the paths in ignore and a change of
   # version/VERSION alone build nothing. Keep these lists up to date when a
   # change adds a folder, a port or a platform's own file.
+  #
+  # The variable CI_PAUSED, "on" for the repository or its organization, pauses
+  # CI: this job is skipped, and every other job with it. A release tag and a run
+  # by hand test as always.
   changes:
     name: Changes
-    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v0.15.0
+    if: vars.CI_PAUSED != 'on' || github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    uses: RangelReale/personal-ai-rules/.github/workflows/changes.yml@v1.19.0
     with:
       version-files: version/VERSION
       # Files no job here reads. The Pages workflow builds site/.
@@ -339,14 +344,15 @@ jobs:
     name: Changelog
     needs: changes
     if: github.event_name == 'pull_request'
-    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v0.15.0
+    uses: RangelReale/personal-ai-rules/.github/workflows/changelog-check.yml@v1.19.0
 
   # The one check branch protection requires. always() makes it run even when a
   # job it needs failed or was skipped, and it then fails unless every job
-  # passed or was skipped. Every job above must be listed in needs.
+  # passed or was skipped. Every job above must be listed in needs. It is skipped
+  # itself, which also passes, only when CI is paused.
   ci-passed:
     name: CI passed
-    if: always()
+    if: always() && needs.changes.result != 'skipped'
     needs: [changes, go, desktop, queue-desktop, android, ios, changelog]
     runs-on: ubuntu-latest
     steps:

@@ -27,6 +27,8 @@ concurrency:
 jobs:
   deploy:
     name: Deploy
+    # CI_PAUSED pauses this too; see ci.yml. A run by hand still deploys.
+    if: vars.CI_PAUSED != 'on' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
