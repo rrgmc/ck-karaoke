@@ -5,4 +5,5 @@
 *.png binary
 *.jpg binary
 *.ico binary
+*.jar binary
 *.icns binary

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What both apps have. A double hyphen cannot stand inside an XML comment: the manifest merger then fails
+     with no line number. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- No backup by Android. It copies the databases while they are open, and the song list is larger than it
+         takes. The favorites have a backup file of their own. Lint asks for the rules of Android 11 and earlier
+         too, where `allowBackup` is enough.
+
+         No right-to-left layout: the app has no language that needs it. -->
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/no_transfer"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="${appName}"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="false"
+        android:theme="@style/Ck"
+        tools:ignore="DataExtractionRules"
+        tools:targetApi="33">
+
+        <!-- **Its full name never changes**, in either app: the icon on a home screen holds it. -->
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
