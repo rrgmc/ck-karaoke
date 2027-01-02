@@ -78,6 +78,8 @@ var targets = []target{
 	{"webui/static/icon-180.png", 180, 180, 1.2, false, false},
 	{"webui/static/icon-192.png", 192, 192, 1.2, false, false},
 	{"webui/static/icon-512.png", 512, 512, 1.2, false, false},
+	// The repository's icon, where tools that list repositories look.
+	{"docs/icon.png", 512, 512, 1.2, false, false},
 	// Google Play asks for 32-bit PNGs: the app icon and the feature graphic.
 	{"ports/android/play/icon-512.png", 512, 512, 1.2, true, false},
 	{"ports/android/play/feature-graphic.png", 1024, 500, 1.1, true, false},
