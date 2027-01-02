@@ -1,9 +1,12 @@
-// Command genicon renders the CK Karaoke icon to every raster the ports need.
+// Command genicon writes the CK Karaoke icon in every file the ports need: the
+// rasters, the SVG source and the Android drawables.
 //
 //	go run ./internal/cmd/genicon
 //
-// Run it from the repository root. The artwork is in internal/appicon. The
-// native apps' icons come from internal/cmd/gennative.
+// Run it from the repository root. The artwork is in internal/appicon, and the
+// native apps' icons come from internal/cmd/gennative. Then run
+// go generate in ports/queue-desktop, which puts the icon into the Windows
+// resources of the tray app.
 package main
 
 import (
@@ -21,101 +24,134 @@ import (
 	"github.com/rrgmc/ck-karaoke/internal/appicon"
 )
 
+// A target is one raster file.
 type target struct {
 	path          string
 	width, height int
-	scale         float64 // artwork scale about the centre
+	scale         float64 // artwork scale about the center
 	rgba          bool    // write 32-bit RGBA instead of 24-bit RGB
-	ico           bool    // wrap the PNG in an ICO file
 }
 
 var targets = []target{
-	{"ports/ios/CKKaraoke/Assets.xcassets/AppIcon.appiconset/icon-1024.png", 1024, 1024, 1.2, false, false},
-	{"ports/desktop/build/appicon.png", 1024, 1024, 1.2, false, false},
-	{"webui/static/icon-180.png", 180, 180, 1.2, false, false},
-	{"webui/static/icon-192.png", 192, 192, 1.2, false, false},
-	{"webui/static/icon-512.png", 512, 512, 1.2, false, false},
+	{"ports/ios/CKKaraoke/Assets.xcassets/AppIcon.appiconset/icon-1024.png", 1024, 1024, 1.2, false},
+	{"ports/desktop/build/appicon.png", 1024, 1024, 1.2, false},
+	{"webui/static/icon-180.png", 180, 180, 1.2, false},
+	{"webui/static/icon-192.png", 192, 192, 1.2, false},
+	{"webui/static/icon-512.png", 512, 512, 1.2, false},
 	// The repository's icon, where tools that list repositories look.
-	{"docs/icon.png", 512, 512, 1.2, false, false},
+	{"docs/icon.png", 512, 512, 1.2, false},
 	// Google Play asks for 32-bit PNGs: the app icon and the feature graphic.
-	{"ports/android/play/icon-512.png", 512, 512, 1.2, true, false},
-	{"ports/android/play/feature-graphic.png", 1024, 500, 1.1, true, false},
-	// The queue manager's tray icon: Windows wants an ICO, the others a PNG.
-	{"ports/queue-desktop/icon.png", 64, 64, 1.2, false, false},
-	{"ports/queue-desktop/icon.ico", 64, 64, 1.2, false, true},
-	// The configuration window's icon: Linux takes a PNG, and Windows takes
-	// it from the executable's resources, which ports/queue-desktop/internal/winres
-	// makes from the ICO.
-	{"ports/queue-desktop/appicon.png", 256, 256, 1.2, false, false},
-	{"ports/queue-desktop/appicon.ico", 256, 256, 1.2, false, true},
+	{"ports/android/play/icon-512.png", 512, 512, 1.2, true},
+	{"ports/android/play/feature-graphic.png", 1024, 500, 1.1, true},
+	// The queue manager's tray icon on macOS and Linux.
+	{"ports/queue-desktop/icon.png", 64, 64, 1.2, false},
+	// The configuration window's icon on Linux.
+	{"ports/queue-desktop/appicon.png", 256, 256, 1.2, false},
 }
 
-// queueTargets are CK Queue Remote's icons, on its own background.
+// icos are Windows' icon files.
+var icos = []string{
+	"ports/desktop/build/windows/icon.ico",
+	// The queue manager's tray icon.
+	"ports/queue-desktop/icon.ico",
+	// The queue manager's executable and window, through its resources, which
+	// ports/queue-desktop/internal/winres makes from this file.
+	"ports/queue-desktop/appicon.ico",
+}
+
+// queueTargets and queueICOs are CK Queue Remote's icons, in its own colors.
 // ports/desktop/package.sh --queue puts the desktop ones in place of CK
 // Karaoke's; the iOS target names its own icon set in ports/ios/project.yml.
-var queueTargets = []target{
-	{"ports/ios/CKKaraoke/Assets.xcassets/AppIconQueue.appiconset/icon-1024.png", 1024, 1024, 1.2, false, false},
-	{"ports/desktop/build/queue/appicon.png", 1024, 1024, 1.2, false, false},
-	{"ports/desktop/build/queue/icon.ico", 256, 256, 1.2, false, true},
-}
+var (
+	queueTargets = []target{
+		{"ports/ios/CKKaraoke/Assets.xcassets/AppIconQueue.appiconset/icon-1024.png", 1024, 1024, 1.2, false},
+		{"ports/desktop/build/queue/appicon.png", 1024, 1024, 1.2, false},
+	}
+	queueICOs = []string{"ports/desktop/build/queue/icon.ico"}
+)
+
+// icoSizes are the pictures in each ICO file, for the places and the display
+// scales of Windows.
+var icoSizes = []int{256, 128, 64, 48, 40, 32, 24, 20, 16}
 
 func main() {
-	for _, set := range []struct {
-		targets []target
-		bg      appicon.Gradient
-	}{{targets, appicon.Unit}, {queueTargets, appicon.Queue}} {
-		for _, t := range set.targets {
-			if err := write(t, set.bg); err != nil {
-				fmt.Fprintln(os.Stderr, "error:", err)
-				os.Exit(1)
-			}
-			fmt.Printf("wrote %s (%dx%d)\n", t.path, t.width, t.height)
-		}
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
 	}
 }
 
-func write(t target, bg appicon.Gradient) error {
-	if err := os.MkdirAll(filepath.Dir(t.path), 0o755); err != nil {
-		return err
-	}
-	f, err := os.Create(t.path)
-	if err != nil {
-		return err
-	}
-	defer f.Close()
-	img := appicon.Draw(t.width, t.height, t.scale, bg)
-	switch {
-	case t.rgba:
-		return encodeRGBA(f, img)
-	case t.ico:
-		return encodeICO(f, img)
-	}
-	return png.Encode(f, img)
-}
-
-// encodeICO writes an ICO file holding one PNG image, which Windows reads
-// since Vista.
-func encodeICO(w io.Writer, img image.Image) error {
-	var body bytes.Buffer
-	if err := png.Encode(&body, img); err != nil {
-		return err
-	}
-	size := img.Bounds().Dx()
-	if size >= 256 {
-		size = 0 // 0 means 256 in an ICO directory entry
-	}
-	header := []any{
-		uint16(0), uint16(1), uint16(1), // reserved, type icon, one image
-		uint8(size), uint8(size), uint8(0), uint8(0), // width, height, palette, reserved
-		uint16(1), uint16(32), uint32(body.Len()), uint32(6 + 16), // planes, bits, bytes, offset
-	}
-	for _, v := range header {
-		if err := binary.Write(w, binary.LittleEndian, v); err != nil {
+func run() error {
+	for path, text := range appicon.Files() {
+		if err := write(path, []byte(text)); err != nil {
 			return err
 		}
 	}
-	_, err := w.Write(body.Bytes())
-	return err
+	for _, app := range []struct {
+		targets []target
+		icos    []string
+		palette appicon.Palette
+	}{{targets, icos, appicon.Unit}, {queueTargets, queueICOs, appicon.Queue}} {
+		for _, t := range app.targets {
+			var b bytes.Buffer
+			img := appicon.Draw(t.width, t.height, t.scale, app.palette)
+			encode := func(w io.Writer, img *image.NRGBA) error { return png.Encode(w, img) }
+			if t.rgba {
+				encode = encodeRGBA
+			}
+			if err := encode(&b, img); err != nil {
+				return err
+			}
+			if err := write(t.path, b.Bytes()); err != nil {
+				return err
+			}
+		}
+		ico, err := encodeICO(app.palette)
+		if err != nil {
+			return err
+		}
+		for _, path := range app.icos {
+			if err := write(path, ico); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func write(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		return err
+	}
+	fmt.Println("wrote", path)
+	return nil
+}
+
+// encodeICO makes an ICO file of PNG pictures, which Windows reads since Vista.
+func encodeICO(p appicon.Palette) ([]byte, error) {
+	var directory, pictures bytes.Buffer
+	// Reserved, type icon, number of pictures.
+	fields := []any{uint16(0), uint16(1), uint16(len(icoSizes))}
+	for _, size := range icoSizes {
+		start := pictures.Len()
+		if err := png.Encode(&pictures, appicon.Draw(size, size, 1.2, p)); err != nil {
+			return nil, err
+		}
+		side := uint8(size % 256) // 0 means 256
+		fields = append(fields,
+			side, side, uint8(0), uint8(0), // width, height, palette, reserved
+			uint16(1), uint16(32), // planes, bits
+			uint32(pictures.Len()-start), uint32(6+16*len(icoSizes)+start)) // bytes, offset
+	}
+	for _, v := range fields {
+		if err := binary.Write(&directory, binary.LittleEndian, v); err != nil {
+			return nil, err
+		}
+	}
+	return append(directory.Bytes(), pictures.Bytes()...), nil
 }
 
 // encodeRGBA writes img as an 8-bit RGBA PNG. image/png writes a fully opaque
@@ -137,7 +173,7 @@ func encodeRGBA(w io.Writer, img *image.NRGBA) error {
 		return err
 	}
 
-	// Width, height, bit depth 8 and colour type 6 (RGBA); compression,
+	// Width, height, bit depth 8 and color type 6 (RGBA); compression,
 	// filter and interlace methods stay 0.
 	ihdr := make([]byte, 13)
 	binary.BigEndian.PutUint32(ihdr[0:], uint32(b.Dx()))

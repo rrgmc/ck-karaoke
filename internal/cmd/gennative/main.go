@@ -35,7 +35,10 @@ const (
 
 // written marks a text file as this command's own. Only a file with this mark
 // is removed from a folder that other files share.
-const written = "Written by internal/cmd/gennative"
+const (
+	command = "internal/cmd/gennative"
+	written = "Written by " + command
+)
 
 // app is one of the two apps that come from the same sources.
 type app struct {

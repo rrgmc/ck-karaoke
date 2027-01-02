@@ -91,7 +91,7 @@ tasks:
       - go run ./cmd/ck-karaoke-server {{.CLI_ARGS}}
 
   icon:
-    desc: Render the icon rasters from the source geometry
+    desc: Write every icon file from internal/appicon
     cmds:
       - go run ./internal/cmd/genicon
 

@@ -30,11 +30,11 @@ ports/android/         Android app (Kotlin)
 ports/ios/             iOS app (Swift) and its Go bridge
 ports/desktop/         Windows, macOS and Linux app (Wails v2, separate Go module)
 ports/queue-desktop/   the queue manager in the system tray (separate Go module)
-assets/icon/           icon source
+assets/icon/           the icon as SVG (generated)
 internal/fakeunit/     a small unit on the loopback, for tests
 internal/cmd/fakeunit/ the same unit as a command, for an app in an emulator
-internal/appicon/      the app icon: geometry, backgrounds and drawing
-internal/cmd/genicon/  renders the icon rasters
+internal/appicon/      the app icon: shapes, colors and drawing
+internal/cmd/genicon/  writes the icon files of every port but the native apps
 internal/cmd/gennative/ writes the native apps' icons, colors, and types and methods of the Go core
 ports/native/          the Go core behind a C API, for the native apps
 ports/apple/           native iOS and macOS apps (SwiftUI), on trial
@@ -109,11 +109,13 @@ All tests are hermetic: no device and no external data are needed. The desktop
 port is a separate module; build and vet it from `ports/desktop` with
 `-tags desktop,production`.
 
-To regenerate the icon rasters after changing the design:
+The icon is drawn by `internal/appicon`. After changing the design there, write
+the rasters, the SVG, the Android drawables and the Windows resources again:
 
 ```bash
 go run ./internal/cmd/genicon
 go run ./internal/cmd/gennative
+(cd ports/queue-desktop && go generate .)
 ```
 
 ### The Go core of the native apps
@@ -147,7 +149,7 @@ command. Never edit a generated file. Change its source and run
 |---|---|
 | an icon | `webui/templates/_icon.html`, or `_rows.html` for the folder |
 | a color | `internal/cmd/gennative/colors.go`, and `webui/static/app.css` for a light value that comes from there |
-| an app icon | `internal/appicon`, with the files that its comment names |
+| an app icon | `internal/appicon`; also run `go run ./internal/cmd/genicon`, for the other ports |
 
 `task native:check` fails when a committed file is out of date. CI runs the same
 check. A test fails when two colors that stand on each other have too little

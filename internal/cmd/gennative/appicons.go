@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"fmt"
 	"image"
-	"image/color"
 	"image/png"
 	"strings"
 
@@ -12,7 +11,7 @@ import (
 )
 
 // appIcon is what differs between the two apps' icons.
-type appIcon = appicon.Gradient
+type appIcon = appicon.Palette
 
 // apps are the two apps. Their folders are the Xcode targets' names, and their
 // flavors are those of ports/android.
@@ -48,9 +47,11 @@ func addAppIcons(files fileSet) error {
 			files[set+name] = b.Bytes()
 		}
 		files.text(set+"Contents.json", appIconSet())
-		files.text(android+"/"+app.flavor+"/res/drawable/ic_launcher_background.xml", launcherBackground(app.icon))
+		drawables := android + "/" + app.flavor + "/res/drawable/ic_launcher_"
+		files.text(drawables+"background.xml", appicon.AndroidBackground(app.icon, command))
+		files.text(drawables+"foreground.xml", appicon.AndroidForeground(app.icon, command))
 	}
-	files.text(android+"/main/res/drawable/ic_launcher_foreground.xml", launcherForeground())
+	files.text(android+"/main/res/drawable/ic_launcher_monochrome.xml", appicon.AndroidMonochrome(command))
 	for _, name := range []string{"ic_launcher", "ic_launcher_round"} {
 		files.text(android+"/main/res/mipmap-anydpi/"+name+".xml", launcherIcon)
 	}
@@ -84,51 +85,6 @@ func appIconSet() string {
 	return b.String()
 }
 
-func launcherVector(attributes, body string) string {
-	return fmt.Sprintf(`<?xml version="1.0" encoding="utf-8"?>
-<!-- %s from internal/appicon. -->
-<vector xmlns:android="http://schemas.android.com/apk/res/android"%s
-    android:width="%ddp"
-    android:height="%[3]ddp"
-    android:viewportWidth="%[3]d"
-    android:viewportHeight="%[3]d">
-%s</vector>
-`, written, attributes, appicon.Canvas, body)
-}
-
-func launcherBackground(bg appicon.Gradient) string {
-	return launcherVector("\n    xmlns:aapt=\"http://schemas.android.com/aapt\"", fmt.Sprintf(`    <path android:pathData="M0,0h%dv%[1]dh-%[1]dz">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="0" android:startY="0"
-                android:endX="%[1]d" android:endY="%[1]d">
-                <item android:offset="0.0" android:color="%[2]s" />
-                <item android:offset="1.0" android:color="%[3]s" />
-            </gradient>
-        </aapt:attr>
-    </path>
-`, appicon.Canvas, androidColor(bg.From), androidColor(bg.To)))
-}
-
-func androidColor(c color.NRGBA) string {
-	return fmt.Sprintf("#%02X%02X%02X%02X", c.A, c.R, c.G, c.B)
-}
-
-func launcherForeground() string {
-	head, mic, waves := appicon.Paths()
-	body := fmt.Sprintf("    <path\n        android:fillColor=\"#FFFFFFFF\"\n        android:pathData=%q />\n", head)
-	for _, line := range []string{mic, waves} {
-		body += fmt.Sprintf(`    <path
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="%d"
-        android:strokeLineCap="round"
-        android:pathData="%s" />
-`, appicon.Stroke, line)
-	}
-	return launcherVector("", body)
-}
-
 // launcherIcon is complete without pictures for older systems, because
 // Android 8 is the minimum. Android 13 tints the monochrome layer.
 const launcherIcon = `<?xml version="1.0" encoding="utf-8"?>
@@ -136,6 +92,6 @@ const launcherIcon = `<?xml version="1.0" encoding="utf-8"?>
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@drawable/ic_launcher_background" />
     <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
 </adaptive-icon>
 `
