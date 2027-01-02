@@ -16,6 +16,7 @@ catalog/               the device's song database: reassembly, verification, sea
 favorites/             favorites folders (SQLite)
   qrshare/             one folder as a numeric QR code
   xmlbackup/           every folder as an XML backup file
+flows/                 what each button does, and every sentence, without a screen
 webui/                 the web UI: handlers, templates, static assets, event stream
 i18n/                  translations: language matching and the pt-BR catalogue
 demo/                  a simulated unit with invented songs, for trying the app
