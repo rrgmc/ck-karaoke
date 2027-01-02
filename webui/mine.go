@@ -1,11 +1,9 @@
 package webui
 
 import (
-	"context"
 	"net/http"
-	"strconv"
-	"strings"
 
+	"github.com/rrgmc/ck-karaoke/flows"
 	"github.com/rrgmc/ck-karaoke/i18n"
 )
 
@@ -31,117 +29,67 @@ type mineData struct {
 	Error string
 }
 
-type mineRequest struct {
-	MyRequest
-	Title  string
-	Artist string
-	// FavID is SongID as a number, for the favorites star; zero when the id
-	// is not a number, and then the star is left out.
-	FavID int
-	// Fav reports whether the song is filed in any favorites folder.
-	Fav bool
-}
+type mineRequest = flows.MySongRequest
 
-func (s *Server) singer() (Singer, bool) {
-	sg, ok := s.dev.(Singer)
-	return sg, ok && s.caps().Requests
-}
-
-func (s *Server) mineData(ctx context.Context, lang i18n.Lang) mineData {
-	sg, _ := s.singer()
-	ctx, cancel := context.WithTimeout(ctx, interactiveTimeout)
-	defer cancel()
-	d := mineData{Lang: lang, Me: sg.Me(ctx)}
-	ids := make([]int, 0, len(d.Me.Requests))
-	for _, rq := range d.Me.Requests {
-		if n, err := strconv.Atoi(rq.SongID); err == nil {
-			ids = append(ids, n)
-		}
-	}
-	titles := map[int]struct{ Title, Artist string }{}
-	if s.cat() != nil {
-		if found, err := s.cat().Songs(ctx, ids); err == nil {
-			for id, song := range found {
-				titles[id] = struct{ Title, Artist string }{song.Title, song.Artist}
-			}
-		}
-	}
-	// A failed lookup leaves the stars empty; the picker reads them again.
-	favorited, err := s.favs.FavoritedIDs(ctx, ids)
+func (s *Server) mineData(r *http.Request) mineData {
+	d := mineData{Lang: langOf(r)}
+	mine, err := s.steps(r).MySongs(r.Context())
 	if err != nil {
-		s.logger.Error("reading favorites for my songs", "error", err)
+		d.Me.Err = err
+		return d
 	}
-	for _, rq := range d.Me.Requests {
-		mr := mineRequest{MyRequest: rq}
-		if n, err := strconv.Atoi(rq.SongID); err == nil {
-			mr.Title, mr.Artist = titles[n].Title, titles[n].Artist
-			if n > 0 {
-				mr.FavID, mr.Fav = n, favorited[n]
-			}
-		}
-		d.Requests = append(d.Requests, mr)
+	d.Me = Me{Name: mine.Name, Accepting: mine.Accepting}
+	if mine.Problem != nil {
+		d.Me.Err = mine.Problem
 	}
+	d.Requests = mine.Requests
 	return d
 }
 
 func (s *Server) minePage(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.singer(); !ok {
+	if !s.steps(r).HasSinger() {
 		http.NotFound(w, r)
 		return
 	}
-	lang := langOf(r)
-	s.page(w, r, "mine.html", pageData{Title: lang.T("My songs"), Mine: s.mineData(r.Context(), lang)})
+	s.page(w, r, "mine.html", pageData{Title: langOf(r).T("My songs"), Mine: s.mineData(r)})
 }
 
 func (s *Server) mineFragment(w http.ResponseWriter, r *http.Request) {
-	if _, ok := s.singer(); !ok {
+	if !s.steps(r).HasSinger() {
 		http.NotFound(w, r)
 		return
 	}
-	s.fragment(w, r, "_mine.html", s.mineData(r.Context(), langOf(r)))
+	s.fragment(w, r, "_mine.html", s.mineData(r))
 }
 
 // setName names this phone's singer and answers with the refreshed block.
 func (s *Server) setName(w http.ResponseWriter, r *http.Request) {
-	sg, ok := s.singer()
-	if !ok {
+	steps := s.steps(r)
+	if !steps.HasSinger() {
 		http.NotFound(w, r)
 		return
 	}
-	lang := langOf(r)
-	var problem string
-	name := strings.TrimSpace(r.FormValue("name"))
-	if name == "" {
-		problem = lang.T("Type a name first.")
-	} else {
-		ctx, cancel := deviceCtx()
-		err := sg.SetName(ctx, name)
-		cancel()
-		if err != nil {
-			problem = errorText(lang, err)
-		} else {
-			withToast(w, toastGood, lang.T("Hello, %s", name))
-		}
-	}
-	d := s.mineData(r.Context(), lang)
-	d.Error = problem
-	s.fragment(w, r, "_mine.html", d)
+	said, err := steps.NameSinger(r.Context(), r.FormValue("name"))
+	say(w, said)
+	s.mineAfter(w, r, err)
 }
 
 // withdraw takes back one request and answers with the refreshed block.
 func (s *Server) withdraw(w http.ResponseWriter, r *http.Request) {
-	sg, ok := s.singer()
-	if !ok {
+	steps := s.steps(r)
+	if !steps.HasSinger() {
 		http.NotFound(w, r)
 		return
 	}
-	lang := langOf(r)
-	ctx, cancel := deviceCtx()
-	err := sg.Withdraw(ctx, r.PathValue("id"))
-	cancel()
-	d := s.mineData(r.Context(), lang)
+	s.mineAfter(w, r, steps.Withdraw(r.Context(), r.PathValue("id")))
+}
+
+// mineAfter answers with the refreshed block, and with what went wrong in the
+// action before it.
+func (s *Server) mineAfter(w http.ResponseWriter, r *http.Request, err error) {
+	d := s.mineData(r)
 	if err != nil {
-		d.Error = errorText(lang, err)
+		d.Error = errorText(d.Lang, err)
 	}
 	s.fragment(w, r, "_mine.html", d)
 }

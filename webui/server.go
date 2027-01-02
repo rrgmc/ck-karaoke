@@ -451,7 +451,7 @@ func (s *Server) page(w http.ResponseWriter, r *http.Request, name string, data 
 	data.OpensOutside = s.openURL != nil
 	data.HasSetup = s.stepsIn(data.Lang).HasSetup()
 	data.Caps = s.caps()
-	_, data.HasHost = s.host()
+	data.HasHost = s.stepsIn(data.Lang).HasHost()
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Language", data.Lang.Tag())

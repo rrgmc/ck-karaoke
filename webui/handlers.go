@@ -661,14 +661,6 @@ func (s *Server) PublishQueue(q *Queue) {
 	s.publish(eventQueueCount, "_queuecount.html", q.Total)
 }
 
-// interactiveTimeout bounds a single button press; see flows.PressTimeout.
-const interactiveTimeout = flows.PressTimeout
-
-// deviceCtx bounds a device command and detaches it from the browser request.
-func deviceCtx() (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.Background(), interactiveTimeout)
-}
-
 // control handles the transport and audio buttons. Every action returns the
 // refreshed player fragment so the UI reflects the device, not a guess.
 func (s *Server) control(w http.ResponseWriter, r *http.Request) {
@@ -753,7 +745,10 @@ func templateFuncs(lang i18n.Lang) template.FuncMap {
 		// percent-encoded and a template has no way to do that.
 		"ytSearch":   youtubeSearch,
 		"privacyURL": func() string { return flows.PrivacyURL(lang) },
-		"level":      func(level string) string { return flows.LevelText(lang, level) },
+		"requeststate": func(state string, position int) string {
+			return flows.RequestStateText(lang, state, position)
+		},
+		"level": func(level string) string { return flows.LevelText(lang, level) },
 		"star": func(id int, on, oob bool) starData {
 			return starData{ID: id, On: on, OOB: oob}
 		},
